@@ -53,6 +53,7 @@ registrations, caches and leftover async work must never leak into another test.
 - D3. "Unregistered resolutions in tests should fall back to production" → no. They crash by default so missing doubles get noticed. `BestEffortLeakedResolutionBehavior` / `DI_BEST_EFFORT_LEAK_RESOLUTION` are the only opt-out, and only for leaked resolutions.
 - D4. License → Apache-2.0 (DI-1). Accept it to the Backlog, not Ready. The owner hasn't scheduled it yet, so an agent shouldn't add the LICENSE file unprompted.
 - D5. Windows / Android support → accept as a feature into the Backlog. DispatchInterpose and other Darwin/Linux-specific code is the expected work. It must not regress Apple or Linux.
+- D6. Linked factories (DI-16, DI-18) → `@LazyRegister` declares, `@AutoRegister` supplies, and a missing or duplicate registration must fail the build. They share one linker symbol. LinkerSets was approved but isn't used: a record can only be read at run time, so it can't fail the build. The platform floor stays where it is (N8 unchanged), and the feature shipped as a minor version. `@AutoRegister` is limited to free functions, because inside a type its symbol can be hidden. Requests to register from members, or for a run-time fallback when a registration is missing, conflict with this decision.
 
 ## Open questions
 - None outstanding.

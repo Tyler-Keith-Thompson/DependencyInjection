@@ -159,3 +159,46 @@ public macro LazyInjected<T>(_ factory: AsyncFactory<T>) = #externalMacro(module
 @attached(accessor)
 @attached(peer, names: prefixed(_), prefixed(`$`))
 public macro LazyInjected<T>(_ factory: AsyncThrowingFactory<T>) = #externalMacro(module: "DependencyInjectionMacros", type: "LazyInjectedAsyncThrowingMacro")
+
+// MARK: - @LazyRegister / @AutoRegister
+
+/// Declares a factory whose production resolver another module supplies with ``AutoRegister(_:)-(SyncFactory<T>)``.
+///
+/// ```swift
+/// // ModuleA
+/// extension Container {
+///     @LazyRegister public static var myThing: SyncFactory<any MyProtocol>
+/// }
+///
+/// // ModuleB
+/// @AutoRegister(Container.myThing)
+/// func makeMyThing() -> any MyProtocol { MyThing() }
+/// ```
+///
+/// A program that links the declaration but no `@AutoRegister` for it fails to link, naming
+/// `DependencyInjection.AutoRegister(myThing)`. So does one with two. Every program that links
+/// the declaring module needs exactly one registration, test targets included.
+///
+/// - Parameter scope: The factory's scope. Defaults to ``Scope/unique``.
+@attached(accessor)
+@attached(peer, names: prefixed(_), prefixed(__LinkedDependency_), prefixed(__LinkedResolver_))
+public macro LazyRegister(scope: Scope = .unique) = #externalMacro(module: "DependencyInjectionMacros", type: "LazyRegisterMacro")
+
+/// Supplies the production resolver of a factory declared with ``LazyRegister(scope:)``: the
+/// function it's attached to builds the dependency.
+///
+/// The function takes no parameters and returns the factory's dependency type. Its effects can't
+/// exceed the factory's: an `async` function needs an async factory, a `throws` one a throwing
+/// factory. It's a free function at file scope: inside a type, the registration's symbol would
+/// take that type's access and could be hidden from the module that declares the factory.
+@attached(peer)
+public macro AutoRegister<T>(_ factory: SyncFactory<T>) = #externalMacro(module: "DependencyInjectionMacros", type: "AutoRegisterSyncMacro")
+
+@attached(peer)
+public macro AutoRegister<T>(_ factory: SyncThrowingFactory<T>) = #externalMacro(module: "DependencyInjectionMacros", type: "AutoRegisterSyncThrowingMacro")
+
+@attached(peer)
+public macro AutoRegister<T>(_ factory: AsyncFactory<T>) = #externalMacro(module: "DependencyInjectionMacros", type: "AutoRegisterAsyncMacro")
+
+@attached(peer)
+public macro AutoRegister<T>(_ factory: AsyncThrowingFactory<T>) = #externalMacro(module: "DependencyInjectionMacros", type: "AutoRegisterAsyncThrowingMacro")

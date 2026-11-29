@@ -45,6 +45,17 @@ let package = Package(
                 .product(name: "ServiceContextModule", package: "swift-service-context"),
             ]
         ),
+        // The README's ModuleA / ModuleB linked factory example, as two modules only the tests link.
+        .target(
+            name: "LinkedFactoryExampleA",
+            dependencies: ["DependencyInjection"],
+            path: "Tests/LinkedFactoryExamples/ModuleA"
+        ),
+        .target(
+            name: "LinkedFactoryExampleB",
+            dependencies: ["DependencyInjection", "LinkedFactoryExampleA"],
+            path: "Tests/LinkedFactoryExamples/ModuleB"
+        ),
         .target(
             name: "DispatchInterpose",
             publicHeadersPath: "Include"
@@ -54,6 +65,8 @@ let package = Package(
             dependencies: [
                 "DependencyInjection",
                 "DependencyInjectionMacros",
+                "LinkedFactoryExampleA",
+                "LinkedFactoryExampleB",
             ]
         ),
         .testTarget(name: "DependencyInjectionMacrosTests",

@@ -10,6 +10,7 @@ Dependency injection for Swift 6. Factories can be sync or async, throwing or no
 - Four kinds of factory: sync, sync throwing, async and async throwing.
 - Three scopes: unique, cached and shared (weak).
 - `@Injected`, `@LazyInjected` and `@ConstructorInjected` macros.
+- Linked factories: declare a factory in one module and supply it from another with `@AutoRegister`. The build fails if no module registers it.
 - Nested containers that fall back to their parent.
 - Test containers that stay isolated when tests run concurrently.
 - Detection of async work that escapes a test and resolves after it ends.
@@ -90,12 +91,30 @@ class OrderService {
 }
 ```
 
+### A dependency another module supplies
+
+When the module that declares a dependency can't build it, declare it with `@LazyRegister` and supply it from another module with `@AutoRegister`. You don't need a `Factory { fatalError() }` placeholder:
+
+```swift
+// FeatureModule
+extension Container {
+    @LazyRegister public static var analytics: SyncFactory<any Analytics>
+}
+
+// AppModule
+@AutoRegister(Container.analytics)
+func makeAnalytics() -> any Analytics { FirebaseAnalytics() }
+```
+
+A program that links `FeatureModule` without exactly one `@AutoRegister(Container.analytics)` fails to link. That includes a test target, which can declare its own.
+
 ## Guides
 
 The full guide lives in the DocC documentation:
 
 - [Factories, containers and scopes](https://tyler-keith-thompson.github.io/DependencyInjection/DependencyInjection/documentation/dependencyinjection/coreconcepts): the four factory types, the current container, and `.unique`, `.cached` and `.shared`.
 - [Injection macros](https://tyler-keith-thompson.github.io/DependencyInjection/DependencyInjection/documentation/dependencyinjection/injectionmacros): when each macro resolves, and which container it resolves in.
+- [Linked factories](https://tyler-keith-thompson.github.io/DependencyInjection/DependencyInjection/documentation/dependencyinjection/linkedfactories): `@LazyRegister` and `@AutoRegister`, for a dependency declared in one module and built in another, and what a test target needs to link.
 - [Hierarchical containers](https://tyler-keith-thompson.github.io/DependencyInjection/DependencyInjection/documentation/dependencyinjection/hierarchicalcontainers): overriding registrations in a nested scope.
 - [Dependency cycles](https://tyler-keith-thompson.github.io/DependencyInjection/DependencyInjection/documentation/dependencyinjection/dependencycycles): what debug builds report, and what they can't see.
 - [Detached tasks and context propagation](https://tyler-keith-thompson.github.io/DependencyInjection/DependencyInjection/documentation/dependencyinjection/contextpropagation): `Task.detached`, server request handlers and other callbacks.

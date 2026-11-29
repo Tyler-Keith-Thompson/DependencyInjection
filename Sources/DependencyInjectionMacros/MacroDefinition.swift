@@ -23,5 +23,10 @@ struct MyProjectMacros: CompilerPlugin {
         LazyInjectedSyncThrowingMacro.self,
         LazyInjectedAsyncMacro.self,
         LazyInjectedAsyncThrowingMacro.self,
+        LazyRegisterMacro.self,
+        AutoRegisterSyncMacro.self,
+        AutoRegisterSyncThrowingMacro.self,
+        AutoRegisterAsyncMacro.self,
+        AutoRegisterAsyncThrowingMacro.self,
     ]
 }
