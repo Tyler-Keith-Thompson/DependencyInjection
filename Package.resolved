@@ -1,6 +1,15 @@
 {
-  "originHash" : "b75b6b8c75e760961711d5903ed3844715cec0764d32a5fbb25ecbc7062670dc",
+  "originHash" : "3115c438cb5177c472c99665144ebcd4837213e0f5305353a5f8f9648de59e5e",
   "pins" : [
+    {
+      "identity" : "linkersets",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/Tyler-Keith-Thompson/LinkerSets",
+      "state" : {
+        "revision" : "80e941243756f82582d594b8230e4bc30733174e",
+        "version" : "0.0.35"
+      }
+    },
     {
       "identity" : "swift-atomics",
       "kind" : "remoteSourceControl",

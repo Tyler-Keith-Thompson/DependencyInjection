@@ -159,3 +159,27 @@ public macro LazyInjected<T>(_ factory: AsyncFactory<T>) = #externalMacro(module
 @attached(accessor)
 @attached(peer, names: prefixed(_), prefixed(`$`))
 public macro LazyInjected<T>(_ factory: AsyncThrowingFactory<T>) = #externalMacro(module: "DependencyInjectionMacros", type: "LazyInjectedAsyncThrowingMacro")
+
+// MARK: - @AutoRegister (DI-16 spike)
+
+/// Supplies the production resolver of a ``LinkedFactory(scope:file:line:)-(_,_,_)->SyncFactory<Dependency>``
+/// declared in another module: the function it's attached to builds the dependency.
+///
+/// The function takes no arguments and returns the factory's dependency type. A free function or a
+/// static function of a non-generic type. The registration is a LinkerSets record, so it applies
+/// when the module that holds it is linked into the program, with nothing called at launch.
+@attached(peer)
+public macro AutoRegister<T>(_ factory: SyncFactory<T>) = #externalMacro(module: "DependencyInjectionMacros", type: "AutoRegisterMacro")
+
+@attached(peer)
+public macro AutoRegister<T>(_ factory: SyncThrowingFactory<T>) = #externalMacro(module: "DependencyInjectionMacros", type: "AutoRegisterMacro")
+
+@attached(peer)
+public macro AutoRegister<T>(_ factory: AsyncFactory<T>) = #externalMacro(module: "DependencyInjectionMacros", type: "AutoRegisterMacro")
+
+@attached(peer)
+public macro AutoRegister<T>(_ factory: AsyncThrowingFactory<T>) = #externalMacro(module: "DependencyInjectionMacros", type: "AutoRegisterMacro")
+
+/// The LinkerSets record `@AutoRegister` writes. Not for use by hand.
+@freestanding(declaration)
+public macro _dependencyInjectionRecord<Value>(kind: UInt32, storing value: Value) = #externalMacro(module: "DependencyInjectionMacros", type: "DependencyInjectionRecordMacro")

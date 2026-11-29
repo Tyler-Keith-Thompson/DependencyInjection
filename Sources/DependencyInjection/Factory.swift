@@ -72,7 +72,8 @@ public final class SyncFactory<Dependency>: _Factory, @unchecked Sendable {
     ///
     /// - Returns: The resolved dependency.
     public func callAsFunction(file: String = #file, line: UInt = #line, function: String = #function) -> Dependency {
-        CycleDetection.resolving(self, file: file, line: line, function: function) {
+        LinkedRegistrations.applyOnce()
+        return CycleDetection.resolving(self, file: file, line: line, function: function) {
             Container.current.resolve(factory: self, file: file, line: line, function: function)
         }
     }
@@ -185,7 +186,8 @@ public final class SyncThrowingFactory<Dependency>: _Factory, @unchecked Sendabl
     /// - Returns: The resolved dependency.
     /// - Throws: Any error thrown by the active resolver.
     public func callAsFunction(file: String = #file, line: UInt = #line, function: String = #function) throws -> Dependency {
-        try CycleDetection.resolving(self, file: file, line: line, function: function) {
+        LinkedRegistrations.applyOnce()
+        return try CycleDetection.resolving(self, file: file, line: line, function: function) {
             try Container.current.resolve(factory: self, file: file, line: line, function: function)
         }
     }
@@ -286,7 +288,8 @@ public final class AsyncFactory<Dependency: Sendable>: _Factory, @unchecked Send
     ///
     /// - Returns: The resolved dependency.
     public func callAsFunction(file: String = #file, line: UInt = #line, function: String = #function) async -> Dependency {
-        await CycleDetection.resolving(self, file: file, line: line, function: function) {
+        LinkedRegistrations.applyOnce()
+        return await CycleDetection.resolving(self, file: file, line: line, function: function) {
             await Container.current.resolve(factory: self, file: file, line: line, function: function)
         }
     }
@@ -386,7 +389,8 @@ public final class AsyncThrowingFactory<Dependency: Sendable>: _Factory, @unchec
     /// - Returns: The resolved dependency.
     /// - Throws: Any error thrown by the active resolver.
     public func callAsFunction(file: String = #file, line: UInt = #line, function: String = #function) async throws -> Dependency {
-        try await CycleDetection.resolving(self, file: file, line: line, function: function) {
+        LinkedRegistrations.applyOnce()
+        return try await CycleDetection.resolving(self, file: file, line: line, function: function) {
             try await Container.current.resolve(factory: self, file: file, line: line, function: function)
         }
     }
