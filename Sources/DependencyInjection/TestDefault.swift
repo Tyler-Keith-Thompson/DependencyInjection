@@ -33,9 +33,14 @@ public extension SyncFactory {
     /// - Parameter resolver: The test resolver closure.
     /// - Returns: A ``FactoryDefault`` token.
     func testValue(_ resolver: @escaping Resolver) -> FactoryDefault {
+        testValue(resolver, beforeApply: { })
+    }
+
+    internal func testValue(_ resolver: @escaping Resolver, beforeApply: @escaping @Sendable () -> Void) -> FactoryDefault {
         FactoryDefault { [weak self] c in
             guard let self else { return }
             (self.scope as? ScopeWithCache)?.cache.clear()
+            beforeApply()
             c.addResolver(for: self, resolver: resolver)
         }
     }
@@ -47,9 +52,14 @@ public extension SyncThrowingFactory {
     /// - Parameter resolver: The test resolver closure.
     /// - Returns: A ``FactoryDefault`` token.
     func testValue(_ resolver: @escaping Resolver) -> FactoryDefault {
+        testValue(resolver, beforeApply: { })
+    }
+
+    internal func testValue(_ resolver: @escaping Resolver, beforeApply: @escaping @Sendable () -> Void) -> FactoryDefault {
         FactoryDefault { [weak self] c in
             guard let self else { return }
             (self.scope as? ScopeWithCache)?.cache.clear()
+            beforeApply()
             c.addResolver(for: self, resolver: resolver)
         }
     }
@@ -61,9 +71,14 @@ public extension AsyncFactory {
     /// - Parameter resolver: The test resolver closure.
     /// - Returns: A ``FactoryDefault`` token.
     func testValue(_ resolver: @escaping Resolver) -> FactoryDefault {
+        testValue(resolver, beforeApply: { })
+    }
+
+    internal func testValue(_ resolver: @escaping Resolver, beforeApply: @escaping @Sendable () -> Void) -> FactoryDefault {
         FactoryDefault { [weak self] c in
             guard let self else { return }
             (self.scope as? ScopeWithCache)?.cache.clear()
+            beforeApply()
             c.addResolver(for: self, resolver: resolver)
         }
     }
@@ -75,9 +90,14 @@ public extension AsyncThrowingFactory {
     /// - Parameter resolver: The test resolver closure.
     /// - Returns: A ``FactoryDefault`` token.
     func testValue(_ resolver: @escaping Resolver) -> FactoryDefault {
+        testValue(resolver, beforeApply: { })
+    }
+
+    internal func testValue(_ resolver: @escaping Resolver, beforeApply: @escaping @Sendable () -> Void) -> FactoryDefault {
         FactoryDefault { [weak self] c in
             guard let self else { return }
             (self.scope as? ScopeWithCache)?.cache.clear()
+            beforeApply()
             c.addResolver(for: self, resolver: resolver)
         }
     }

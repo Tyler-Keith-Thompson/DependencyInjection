@@ -24,6 +24,7 @@ class OrderService {
 - <doc:InjectionMacros>
 - <doc:Testing>
 - <doc:LinkedFactories>
+- <doc:ParameterizedFactories>
 
 ### Containers and concurrency
 
@@ -42,6 +43,10 @@ class OrderService {
 - ``SyncThrowingFactory``
 - ``AsyncFactory``
 - ``AsyncThrowingFactory``
+- ``ParameterizedSyncFactory``
+- ``ParameterizedSyncThrowingFactory``
+- ``ParameterizedAsyncFactory``
+- ``ParameterizedAsyncThrowingFactory``
 - ``LazyRegister(scope:)``
 - ``AutoRegister(_:)-(SyncFactory<T>)``
 

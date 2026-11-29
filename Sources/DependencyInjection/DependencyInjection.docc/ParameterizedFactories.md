@@ -1,0 +1,49 @@
+# Parameterized factories
+
+Resolve a dependency that each caller configures, and still mock it through its factory in tests.
+
+## Overview
+
+Some dependencies take a value from whoever asks for them. A REST client built on the caller's `URLSession` is one example. Give the factory's resolver a parameter, and pass the parameter when you resolve:
+
+```swift
+extension Container {
+    static let client = Factory { (session: URLSession) in RESTClient(session: session) }
+}
+
+let client = Container.client(.shared)
+```
+
+All four effect kinds are available: the closure can be plain, `throws`, `async` or `async throws`, and you get a ``ParameterizedSyncFactory``, ``ParameterizedSyncThrowingFactory``, ``ParameterizedAsyncFactory`` or ``ParameterizedAsyncThrowingFactory``. The parameter must be `Hashable` and `Sendable`. To take several values, use a struct.
+
+## Registering and testing
+
+A registration replaces the whole resolver, so it receives the parameter too:
+
+```swift
+withTestContainer {
+    Container.client.register { session in MockClient(session: session) }
+    let client = Container.client(.shared) // MockClient
+}
+```
+
+Everything you can do with a plain factory works the same way here. That covers registrations in nested containers, `popRegistration()`, ``ParameterizedSyncFactory/testValue(_:)`` in ``TestDefaults``, unregistered and leaked-resolution behavior, `useProduction()` and `useParentContainer()`:
+
+```swift
+withTestContainer {
+    Container.client.useProduction()
+    let client = Container.client(.shared) // RESTClient
+}
+```
+
+## Scopes and caching
+
+The factory's scope applies to each parameter value on its own:
+
+- `.unique` calls the resolver on every resolution.
+- `.cached` and `.shared` keep a separate cached value for each distinct parameter, compared with `==`. A cached value is keyed by the container and the parameter, so two parameters never share one. Test containers stay isolated as with plain factories: a test container never reads a value cached outside it, and parallel test containers never see each other's values.
+- For the async variants, concurrent resolutions in one container with equal parameters share a single run of the resolver. Different parameters run independently.
+
+Registering a resolver clears the current container's cached values for every parameter.
+
+The factory keeps an entry for each parameter value it has cached, for as long as the factory exists. Use `.cached` and `.shared` with parameters from a small set, such as a handful of configurations, rather than values that change per request.
