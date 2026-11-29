@@ -13,7 +13,8 @@ import MacroTesting
 @Suite(.macros(
     ["LazyRegister": LazyRegisterMacro.self,
      "AutoRegister": AutoRegisterSyncMacro.self,
-     "AutoRegisterAsyncThrowing": AutoRegisterAsyncThrowingMacro.self],
+     "AutoRegisterAsyncThrowing": AutoRegisterAsyncThrowingMacro.self,
+     "AutoRegisterParameterized": AutoRegisterParameterizedSyncMacro.self],
     record: .never
 ))
 struct LinkedFactoryMacroTests {
@@ -171,6 +172,95 @@ struct LinkedFactoryMacroTests {
             func register(name: String) -> any MyProtocol { MyThing() }
                          ┬─────────────
                          ╰─ 🛑 @AutoRegister's function takes no parameters; resolve what it needs inside it
+            """
+        }
+    }
+
+    @Test func lazyRegisterDeclaresAParameterizedResolver() {
+        assertMacro {
+            """
+            extension Container {
+                @LazyRegister public static var client: ParameterizedSyncFactory<URLSession, any RESTClient>
+            }
+            """
+        } expansion: {
+            """
+            extension Container {
+                public static var client: ParameterizedSyncFactory<URLSession, any RESTClient> {
+                    get {
+                        _client
+                    }
+                }
+
+                public typealias __LinkedParameter_client = URLSession
+
+                public typealias __LinkedDependency_client = any RESTClient
+
+                enum __LinkedResolver_client {
+                    @_silgen_name("DependencyInjection.AutoRegister(client)")
+                    static func resolve(_ parameter: URLSession) -> any RESTClient
+                }
+
+                private static let _client: ParameterizedSyncFactory<URLSession, any RESTClient> = Factory(scope: .unique) { (parameter: URLSession) in
+                    __LinkedResolver_client.resolve(parameter)
+                }
+            }
+            """
+        }
+    }
+
+    @Test func autoRegisterPassesTheParameterUnderTheFunctionsLabel() {
+        assertMacro {
+            """
+            @AutoRegisterParameterized(Container.client)
+            func makeClient(session: URLSession) -> any RESTClient { Client(session: session) }
+            """
+        } expansion: {
+            """
+            func makeClient(session: URLSession) -> any RESTClient { Client(session: session) }
+
+            public enum __macro_local_12autoRegisterfMu_ {
+                @_silgen_name("DependencyInjection.AutoRegister(client)") @used
+                public static func resolve(_ parameter: Container.__LinkedParameter_client) -> Container.__LinkedDependency_client {
+                    makeClient(session: parameter)
+                }
+            }
+            """
+        }
+    }
+
+    @Test func autoRegisterPassesAnUnlabeledParameter() {
+        assertMacro {
+            """
+            @AutoRegisterParameterized(Container.client)
+            func makeClient(_ session: URLSession) -> any RESTClient { Client(session: session) }
+            """
+        } expansion: {
+            """
+            func makeClient(_ session: URLSession) -> any RESTClient { Client(session: session) }
+
+            public enum __macro_local_12autoRegisterfMu_ {
+                @_silgen_name("DependencyInjection.AutoRegister(client)") @used
+                public static func resolve(_ parameter: Container.__LinkedParameter_client) -> Container.__LinkedDependency_client {
+                    makeClient(parameter)
+                }
+            }
+            """
+        }
+    }
+
+    @Test func autoRegisterForAParameterizedFactoryNeedsTheParameter() {
+        assertMacro {
+            """
+            @AutoRegisterParameterized(Container.client)
+            func makeClient() -> any RESTClient { Client() }
+            """
+        } diagnostics: {
+            """
+            @AutoRegisterParameterized(Container.client)
+            func makeClient() -> any RESTClient { Client() }
+                           ┬─
+                           ╰─ 🛑 @AutoRegister's function for a parameterized factory takes one parameter, the factory's, as in 'func makeClient(session: URLSession)'
             """
         }
     }

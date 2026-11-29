@@ -39,6 +39,7 @@ enum LinkedFactoryNames {
     /// The one symbol both sides name. Readable, because it's what the linker prints.
     static func symbol(for name: String) -> String { "DependencyInjection.AutoRegister(\(name))" }
     static func dependencyAlias(for name: String) -> String { "__LinkedDependency_" + name }
+    static func parameterAlias(for name: String) -> String { "__LinkedParameter_" + name }
     static func resolverNamespace(for name: String) -> String { "__LinkedResolver_" + name }
     static func storage(for name: String) -> String { "_" + name }
 }
@@ -66,6 +67,8 @@ public struct LazyRegisterMacro: AccessorMacro, PeerMacro {
         let name: String
         let variant: LinkedFactoryVariant
         let factoryType: String
+        /// The parameter type of a parameterized factory, `nil` for a plain one.
+        let parameter: String?
         let dependency: String
         let access: String
     }
@@ -87,14 +90,19 @@ public struct LazyRegisterMacro: AccessorMacro, PeerMacro {
         guard binding.initializer == nil, binding.accessorBlock == nil else {
             throw LinkedFactoryDiagnostic.error(binding, "lazyRegisterHasValue", "@LazyRegister supplies the factory; remove the initial value or accessors")
         }
-        guard let type = binding.typeAnnotation?.type.as(IdentifierTypeSyntax.self),
-              let variant = LinkedFactoryVariant(rawValue: type.name.text),
-              let dependency = type.genericArgumentClause?.arguments.first?.argument.trimmedDescription else {
-            throw LinkedFactoryDiagnostic.error(binding, "lazyRegisterType", "@LazyRegister needs the factory type written out: SyncFactory<T>, SyncThrowingFactory<T>, AsyncFactory<T> or AsyncThrowingFactory<T>")
-        }
+        let typeError = LinkedFactoryDiagnostic.error(binding, "lazyRegisterType", "@LazyRegister needs the factory type written out: SyncFactory<T>, SyncThrowingFactory<T>, AsyncFactory<T> or AsyncThrowingFactory<T>, or their Parameterized forms such as ParameterizedSyncFactory<P, T>")
+        guard let type = binding.typeAnnotation?.type.as(IdentifierTypeSyntax.self) else { throw typeError }
+        let typeName = type.name.text
+        let parameterizedPrefix = "Parameterized"
+        let isParameterized = typeName.hasPrefix(parameterizedPrefix)
+        guard let variant = LinkedFactoryVariant(rawValue: isParameterized ? String(typeName.dropFirst(parameterizedPrefix.count)) : typeName),
+              let arguments = type.genericArgumentClause?.arguments.map({ $0.argument.trimmedDescription }),
+              arguments.count == (isParameterized ? 2 : 1) else { throw typeError }
+        let parameter = isParameterized ? arguments[0] : nil
+        let dependency = arguments[arguments.count - 1]
         let accessKeywords: Set<String> = ["public", "package", "internal", "fileprivate", "private", "open"]
         let access = variable.modifiers.first(where: { accessKeywords.contains($0.name.text) })?.name.text ?? ""
-        return Declaration(name: pattern.identifier.text, variant: variant, factoryType: type.trimmedDescription, dependency: dependency, access: access == "open" ? "public" : access)
+        return Declaration(name: pattern.identifier.text, variant: variant, factoryType: type.trimmedDescription, parameter: parameter, dependency: dependency, access: access == "open" ? "public" : access)
     }
 
     public static func expansion(
@@ -120,8 +128,23 @@ public struct LazyRegisterMacro: AccessorMacro, PeerMacro {
         let effects = declaration.variant.effects.isEmpty ? "" : declaration.variant.effects + " "
         let call = LinkedFactoryVariant.callPrefix(async: declaration.variant.isAsync, throwing: declaration.variant.isThrowing)
         let namespace = LinkedFactoryNames.resolverNamespace(for: name)
+        let dependencyAlias: DeclSyntax = "\(raw: access)typealias \(raw: LinkedFactoryNames.dependencyAlias(for: name)) = \(raw: declaration.dependency)"
+        if let parameter = declaration.parameter {
+            // The registration receives the parameter the factory was called with.
+            return [
+                "\(raw: access)typealias \(raw: LinkedFactoryNames.parameterAlias(for: name)) = \(raw: parameter)",
+                dependencyAlias,
+                """
+                enum \(raw: namespace) {
+                    @_silgen_name(\(literal: LinkedFactoryNames.symbol(for: name)))
+                    static func resolve(_ parameter: \(raw: parameter)) \(raw: effects)-> \(raw: declaration.dependency)
+                }
+                """,
+                "private static let \(raw: LinkedFactoryNames.storage(for: name)): \(raw: declaration.factoryType) = Factory(scope: \(raw: scope)) { (parameter: \(raw: parameter)) in \(raw: call)\(raw: namespace).resolve(parameter) }",
+            ]
+        }
         return [
-            "\(raw: access)typealias \(raw: LinkedFactoryNames.dependencyAlias(for: name)) = \(raw: declaration.dependency)",
+            dependencyAlias,
             """
             enum \(raw: namespace) {
                 @_silgen_name(\(literal: LinkedFactoryNames.symbol(for: name)))
@@ -141,6 +164,7 @@ public struct LazyRegisterMacro: AccessorMacro, PeerMacro {
 enum AutoRegisterExpansion {
     static func expansion(
         variant: LinkedFactoryVariant,
+        parameterized: Bool = false,
         of node: AttributeSyntax,
         providingPeersOf declaration: some DeclSyntaxProtocol,
         in context: some MacroExpansionContext
@@ -148,8 +172,15 @@ enum AutoRegisterExpansion {
         guard let function = declaration.as(FunctionDeclSyntax.self) else {
             throw LinkedFactoryDiagnostic.error(declaration, "autoRegisterNotAFunction", "@AutoRegister goes on a function that builds the factory's dependency")
         }
-        guard function.signature.parameterClause.parameters.isEmpty else {
-            throw LinkedFactoryDiagnostic.error(function.signature.parameterClause, "autoRegisterParameters", "@AutoRegister's function takes no parameters; resolve what it needs inside it")
+        let parameters = function.signature.parameterClause.parameters
+        if parameterized {
+            guard parameters.count == 1, let only = parameters.first, only.ellipsis == nil else {
+                throw LinkedFactoryDiagnostic.error(function.signature.parameterClause, "autoRegisterParameterizedParameters", "@AutoRegister's function for a parameterized factory takes one parameter, the factory's, as in 'func makeClient(session: URLSession)'")
+            }
+        } else {
+            guard parameters.isEmpty else {
+                throw LinkedFactoryDiagnostic.error(function.signature.parameterClause, "autoRegisterParameters", "@AutoRegister's function takes no parameters; resolve what it needs inside it")
+            }
         }
         guard function.genericParameterClause == nil else {
             throw LinkedFactoryDiagnostic.error(function, "autoRegisterGeneric", "@AutoRegister can't register a generic function")
@@ -193,6 +224,16 @@ enum AutoRegisterExpansion {
         }
         let effects = variant.effects.isEmpty ? "" : variant.effects + " "
         let call = LinkedFactoryVariant.callPrefix(async: isAsync, throwing: isThrowing)
+        // A parameterized factory's resolver passes its parameter on, under the function's own label.
+        let resolveParameters: String
+        let callArguments: String
+        if parameterized, let only = parameters.first {
+            resolveParameters = "_ parameter: \(base)\(LinkedFactoryNames.parameterAlias(for: name))"
+            callArguments = only.firstName.tokenKind == .wildcard ? "parameter" : "\(only.firstName.text): parameter"
+        } else {
+            resolveParameters = ""
+            callArguments = ""
+        }
         // A static function of an enum on both sides, so the two have the same calling convention
         // (an enum's metatype is empty and passes nothing). `@used`, because nothing
         // in this module calls it: without it an optimized build drops it before the link. `public`, so the
@@ -203,8 +244,8 @@ enum AutoRegisterExpansion {
             """
             public enum \(context.makeUniqueName("autoRegister")) {
                 @_silgen_name(\(literal: LinkedFactoryNames.symbol(for: name))) @used
-                public static func resolve() \(raw: effects)-> \(raw: base)\(raw: LinkedFactoryNames.dependencyAlias(for: name)) {
-                    \(raw: call)\(function.name.trimmed)()
+                public static func resolve(\(raw: resolveParameters)) \(raw: effects)-> \(raw: base)\(raw: LinkedFactoryNames.dependencyAlias(for: name)) {
+                    \(raw: call)\(function.name.trimmed)(\(raw: callArguments))
                 }
             }
             """,
@@ -243,5 +284,29 @@ public struct AutoRegisterAsyncMacro: PeerMacro {
 public struct AutoRegisterAsyncThrowingMacro: PeerMacro {
     public static func expansion(of node: AttributeSyntax, providingPeersOf declaration: some DeclSyntaxProtocol, in context: some MacroExpansionContext) throws -> [DeclSyntax] {
         try AutoRegisterExpansion.expansion(variant: .asyncThrowing, of: node, providingPeersOf: declaration, in: context)
+    }
+}
+
+public struct AutoRegisterParameterizedSyncMacro: PeerMacro {
+    public static func expansion(of node: AttributeSyntax, providingPeersOf declaration: some DeclSyntaxProtocol, in context: some MacroExpansionContext) throws -> [DeclSyntax] {
+        try AutoRegisterExpansion.expansion(variant: .sync, parameterized: true, of: node, providingPeersOf: declaration, in: context)
+    }
+}
+
+public struct AutoRegisterParameterizedSyncThrowingMacro: PeerMacro {
+    public static func expansion(of node: AttributeSyntax, providingPeersOf declaration: some DeclSyntaxProtocol, in context: some MacroExpansionContext) throws -> [DeclSyntax] {
+        try AutoRegisterExpansion.expansion(variant: .syncThrowing, parameterized: true, of: node, providingPeersOf: declaration, in: context)
+    }
+}
+
+public struct AutoRegisterParameterizedAsyncMacro: PeerMacro {
+    public static func expansion(of node: AttributeSyntax, providingPeersOf declaration: some DeclSyntaxProtocol, in context: some MacroExpansionContext) throws -> [DeclSyntax] {
+        try AutoRegisterExpansion.expansion(variant: .async, parameterized: true, of: node, providingPeersOf: declaration, in: context)
+    }
+}
+
+public struct AutoRegisterParameterizedAsyncThrowingMacro: PeerMacro {
+    public static func expansion(of node: AttributeSyntax, providingPeersOf declaration: some DeclSyntaxProtocol, in context: some MacroExpansionContext) throws -> [DeclSyntax] {
+        try AutoRegisterExpansion.expansion(variant: .asyncThrowing, parameterized: true, of: node, providingPeersOf: declaration, in: context)
     }
 }

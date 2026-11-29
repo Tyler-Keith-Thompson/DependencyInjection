@@ -59,6 +59,23 @@ extension Container {
 
 `@LazyRegister` needs `static var` with the factory type written out. A macro can't give a `let` its value. The property is computed and returns the same factory every time.
 
+## Parameterized factories
+
+A <doc:ParameterizedFactories> declared with `@LazyRegister` takes its parameter type as the first generic argument, and the `@AutoRegister` function takes that parameter:
+
+```swift
+// FeatureModule
+extension Container {
+    @LazyRegister public static var client: ParameterizedSyncFactory<URLSession, any RESTClient>
+}
+
+// AppModule
+@AutoRegister(Container.client)
+func makeClient(session: URLSession) -> any RESTClient { Client(session: session) }
+```
+
+`Container.client(.shared)` calls `makeClient(session: .shared)`. The function takes exactly one parameter, with any label or `_`, and its type must be the factory's parameter type. All four forms work: `ParameterizedSyncFactory`, `ParameterizedSyncThrowingFactory`, `ParameterizedAsyncFactory` and `ParameterizedAsyncThrowingFactory`, with the same rules for effects as the plain ones. A test registration receives the parameter too: `Container.client.register { session in MockClient(session: session) }`.
+
 ## In tests
 
 A linked factory behaves like any other factory once the program is linked:
@@ -78,7 +95,7 @@ A test target that also links `AppModule` gets its registration and mustn't decl
 
 ## Restrictions
 
-- `@AutoRegister` goes on a **free function at file scope** with no parameters. It can be `private`. A static or instance method is refused: the registration is written beside the function, and inside a type its symbol takes the type's access, which can hide it from the declaring module in an optimized build.
+- `@AutoRegister` goes on a **free function at file scope** with no parameters (one, the factory's, for a parameterized factory). It can be `private`. A static or instance method is refused: the registration is written beside the function, and inside a type its symbol takes the type's access, which can hide it from the declaring module in an optimized build.
 - `@AutoRegister` can't be generic or isolated to the main actor.
 - The symbol is named after the property alone (`analytics`). Two linked factories with the same property name, in different types or modules of one program, collide as a duplicate. Give them different names.
 - **Linking:** the declaring module's reference to the symbol is what pulls the registering object file into the link, so static archives linked on demand work without `-force_load`. A declaring module built as a **dynamic library** has an undefined symbol of its own, which Apple's linker refuses by default. Link it statically, which is SwiftPM's default for libraries, or define its registration in the same dynamic library. Two registrations in two different dynamic libraries aren't caught as duplicates.

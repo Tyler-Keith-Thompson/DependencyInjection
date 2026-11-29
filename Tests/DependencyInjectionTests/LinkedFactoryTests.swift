@@ -30,6 +30,36 @@ struct LinkedFactoryTests {
         }
     }
 
+    @Test func parameterizedRegistrationsReceiveTheParameter() async throws {
+        try await withNestedContainer {
+            let throwing = try Container.myNamedThrowingThing("b")
+            let asyncThrowing = try await Container.myNamedAsyncThrowingThing("d")
+            #expect(Container.myNamedThing("a").name == "ModuleB sync a")
+            #expect(throwing.name == "ModuleB throwing b")
+            #expect(await Container.myNamedAsyncThing("c").name == "ModuleB async c")
+            #expect(asyncThrowing.name == "ModuleB async throwing d")
+        }
+    }
+
+    @Test func parameterizedLinkedFactoriesKeepTheirScopePerParameter() throws {
+        try withNestedContainer {
+            // myNamedThrowingThing is .cached: one value per parameter.
+            let x = try Container.myNamedThrowingThing("x")
+            #expect(try Container.myNamedThrowingThing("x") === x)
+            #expect(try Container.myNamedThrowingThing("y") !== x)
+        }
+    }
+
+    @Test func aRegistrationStillOverridesAParameterizedLinkedResolver() {
+        withNestedContainer {
+            withNestedContainer {
+                Container.myNamedThing.register { name in LinkedMock("nested \(name)") }
+                #expect(Container.myNamedThing("a").name == "nested a")
+            }
+            #expect(Container.myNamedThing("a").name == "ModuleB sync a")
+        }
+    }
+
     @Test func linkedFactoriesKeepTheirScope() throws {
         try withNestedContainer {
             // myThrowingThing is .cached, myThing is .unique.

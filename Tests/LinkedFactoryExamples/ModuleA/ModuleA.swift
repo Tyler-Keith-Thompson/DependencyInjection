@@ -10,4 +10,10 @@ extension Container {
     @LazyRegister(scope: .cached) public static var myThrowingThing: SyncThrowingFactory<any MyProtocol>
     @LazyRegister public static var myAsyncThing: AsyncFactory<any MyProtocol>
     @LazyRegister(scope: .shared) public static var myAsyncThrowingThing: AsyncThrowingFactory<any MyProtocol>
+
+    // Parameterized: the registration receives the parameter.
+    @LazyRegister public static var myNamedThing: ParameterizedSyncFactory<String, any MyProtocol>
+    @LazyRegister(scope: .cached) public static var myNamedThrowingThing: ParameterizedSyncThrowingFactory<String, any MyProtocol>
+    @LazyRegister public static var myNamedAsyncThing: ParameterizedAsyncFactory<String, any MyProtocol>
+    @LazyRegister public static var myNamedAsyncThrowingThing: ParameterizedAsyncThrowingFactory<String, any MyProtocol>
 }

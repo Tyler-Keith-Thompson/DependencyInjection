@@ -28,6 +28,10 @@ struct MyProjectMacros: CompilerPlugin {
         AutoRegisterSyncThrowingMacro.self,
         AutoRegisterAsyncMacro.self,
         AutoRegisterAsyncThrowingMacro.self,
+        AutoRegisterParameterizedSyncMacro.self,
+        AutoRegisterParameterizedSyncThrowingMacro.self,
+        AutoRegisterParameterizedAsyncMacro.self,
+        AutoRegisterParameterizedAsyncThrowingMacro.self,
         MissingParameterMacro.self,
     ]
 }

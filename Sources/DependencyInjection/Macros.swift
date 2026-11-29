@@ -322,9 +322,13 @@ public macro LazyInjected<P: Hashable & Sendable, T>(_ factory: ParameterizedAsy
 /// `DependencyInjection.AutoRegister(myThing)`. So does one with two. Every program that links
 /// the declaring module needs exactly one registration, test targets included.
 ///
+/// A parameterized factory works the same way: declare it as
+/// `ParameterizedSyncFactory<P, T>` (or the throwing or async forms), and the registering
+/// function takes the parameter.
+///
 /// - Parameter scope: The factory's scope. Defaults to ``Scope/unique``.
 @attached(accessor)
-@attached(peer, names: prefixed(_), prefixed(__LinkedDependency_), prefixed(__LinkedResolver_))
+@attached(peer, names: prefixed(_), prefixed(__LinkedDependency_), prefixed(__LinkedParameter_), prefixed(__LinkedResolver_))
 public macro LazyRegister(scope: Scope = .unique) = #externalMacro(module: "DependencyInjectionMacros", type: "LazyRegisterMacro")
 
 /// Supplies the production resolver of a factory declared with ``LazyRegister(scope:)``: the
@@ -345,6 +349,35 @@ public macro AutoRegister<T>(_ factory: AsyncFactory<T>) = #externalMacro(module
 
 @attached(peer)
 public macro AutoRegister<T>(_ factory: AsyncThrowingFactory<T>) = #externalMacro(module: "DependencyInjectionMacros", type: "AutoRegisterAsyncThrowingMacro")
+
+/// Supplies the production resolver of a parameterized factory declared with ``LazyRegister(scope:)``.
+///
+/// ```swift
+/// // ModuleA
+/// extension Container {
+///     @LazyRegister public static var client: ParameterizedSyncFactory<URLSession, any RESTClient>
+/// }
+///
+/// // ModuleB
+/// @AutoRegister(Container.client)
+/// func makeClient(session: URLSession) -> any RESTClient { Client(session: session) }
+/// ```
+///
+/// The function takes one parameter, the factory's, with any label, and receives the value the
+/// factory was called with: `Container.client(.shared)` calls `makeClient(session: .shared)`.
+/// Otherwise the rules are the plain factories': effects no wider than the factory's, a free
+/// function at file scope.
+@attached(peer)
+public macro AutoRegister<P: Hashable & Sendable, T>(_ factory: ParameterizedSyncFactory<P, T>) = #externalMacro(module: "DependencyInjectionMacros", type: "AutoRegisterParameterizedSyncMacro")
+
+@attached(peer)
+public macro AutoRegister<P: Hashable & Sendable, T>(_ factory: ParameterizedSyncThrowingFactory<P, T>) = #externalMacro(module: "DependencyInjectionMacros", type: "AutoRegisterParameterizedSyncThrowingMacro")
+
+@attached(peer)
+public macro AutoRegister<P: Hashable & Sendable, T>(_ factory: ParameterizedAsyncFactory<P, T>) = #externalMacro(module: "DependencyInjectionMacros", type: "AutoRegisterParameterizedAsyncMacro")
+
+@attached(peer)
+public macro AutoRegister<P: Hashable & Sendable, T>(_ factory: ParameterizedAsyncThrowingFactory<P, T>) = #externalMacro(module: "DependencyInjectionMacros", type: "AutoRegisterParameterizedAsyncThrowingMacro")
 
 // MARK: - Parameterized factories without their parameter
 

@@ -28,3 +28,24 @@ private func registerAsyncThrowing() async throws -> any MyProtocol {
     await Task.yield()
     return MyThing("ModuleB async throwing")
 }
+
+@AutoRegister(Container.myNamedThing)
+func registerNamed(name: String) -> any MyProtocol {
+    MyThing("ModuleB sync \(name)")
+}
+
+@AutoRegister(Container.myNamedThrowingThing)
+func registerNamedThrowing(_ name: String) throws -> any MyProtocol {
+    MyThing("ModuleB throwing \(name)")
+}
+
+@AutoRegister(Container.myNamedAsyncThing)
+func registerNamedAsync(name: String) -> MyThing {
+    MyThing("ModuleB async \(name)")
+}
+
+@AutoRegister(Container.myNamedAsyncThrowingThing)
+private func registerNamedAsyncThrowing(for name: String) async throws -> any MyProtocol {
+    await Task.yield()
+    return MyThing("ModuleB async throwing \(name)")
+}

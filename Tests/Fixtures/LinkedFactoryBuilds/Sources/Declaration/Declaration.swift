@@ -6,4 +6,5 @@ public protocol Greeter: Sendable {
 
 extension Container {
     @LazyRegister public static var greeter: SyncFactory<any Greeter>
+    @LazyRegister public static var namedGreeter: ParameterizedSyncFactory<String, any Greeter>
 }
