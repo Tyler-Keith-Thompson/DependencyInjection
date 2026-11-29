@@ -9,10 +9,41 @@ import ServiceContextModule
 import DispatchInterpose
 import Atomics
 
-// File-level atomics for concurrent withTestContainer race condition protection
-private let _fatalErrorOnResolveRefCount = ManagedAtomic<Int>(0)
-private nonisolated(unsafe) var _originalFatalErrorOnResolveValue: Bool = false
-private let _fatalErrorOnResolveValueSaved = ManagedAtomic<Bool>(false)
+/// Turns a container's crash on resolving outside a test container on while any
+/// `withTestContainer` is open, and restores its earlier value when the last one closes.
+///
+/// One lock covers the count and the flag, so an exit that brings the count to zero and an entry
+/// that brings it back to one can't interleave: the entry always saves the value the exit restored.
+final class OpenTestContainerGuard: @unchecked Sendable {
+    private let lock = NSLock()
+    private var openCount = 0
+    private var savedValue = false
+    let container: Container
+
+    init(container: Container) {
+        self.container = container
+    }
+
+    /// The guard every `withTestContainer` uses, on `Container.default`.
+    static let shared = OpenTestContainerGuard(container: .default)
+
+    func enter() {
+        lock.lock(); defer { lock.unlock() }
+        if openCount == 0 {
+            savedValue = container.fatalErrorOnResolve
+            container.fatalErrorOnResolve = true
+        }
+        openCount += 1
+    }
+
+    func exit() {
+        lock.lock(); defer { lock.unlock() }
+        openCount -= 1
+        if openCount == 0 {
+            container.fatalErrorOnResolve = savedValue
+        }
+    }
+}
 
 /// The call sites of every `withTestContainer` block open right now, across the process, so a
 /// resolve outside any container can say which test containers turned the crash on.
@@ -504,23 +535,8 @@ public func withTestContainer<T>(defaults: TestDefaults? = nil,
     let openContainerID = OpenTestContainers.open(file: file, line: line, function: function)
     defer { OpenTestContainers.close(openContainerID) }
 
-    // Atomic reference counting solution to fix race condition
-    let refCount = _fatalErrorOnResolveRefCount.wrappingIncrementThenLoad(ordering: .sequentiallyConsistent)
-    if refCount == 1 {
-        // First entrant - capture and store the original value
-        _originalFatalErrorOnResolveValue = Container.default.fatalErrorOnResolve
-        _fatalErrorOnResolveValueSaved.store(true, ordering: .sequentiallyConsistent)
-        Container.default.fatalErrorOnResolve = true
-    }
-
-    defer {
-        let refCount = _fatalErrorOnResolveRefCount.wrappingDecrementThenLoad(ordering: .sequentiallyConsistent)
-        if refCount == 0 {
-            // Last exit - restore the original value and clear saved flag
-            Container.default.fatalErrorOnResolve = _originalFatalErrorOnResolveValue
-            _fatalErrorOnResolveValueSaved.store(false, ordering: .sequentiallyConsistent)
-        }
-    }
+    OpenTestContainerGuard.shared.enter()
+    defer { OpenTestContainerGuard.shared.exit() }
 
     let testContainer = TestContainer(parent: Container(parent: Container.current),
                                       unregisteredBehavior: unregisteredBehavior,
@@ -575,23 +591,8 @@ public func withTestContainer<T>(isolation: isolated(any Actor)? = #isolation,
     let openContainerID = OpenTestContainers.open(file: file, line: line, function: function)
     defer { OpenTestContainers.close(openContainerID) }
 
-    // Atomic reference counting solution to fix race condition
-    let refCount = _fatalErrorOnResolveRefCount.wrappingIncrementThenLoad(ordering: .sequentiallyConsistent)
-    if refCount == 1 {
-        // First entrant - capture and store the original value
-        _originalFatalErrorOnResolveValue = Container.default.fatalErrorOnResolve
-        _fatalErrorOnResolveValueSaved.store(true, ordering: .sequentiallyConsistent)
-        Container.default.fatalErrorOnResolve = true
-    }
-
-    defer {
-        let refCount = _fatalErrorOnResolveRefCount.wrappingDecrementThenLoad(ordering: .sequentiallyConsistent)
-        if refCount == 0 {
-            // Last exit - restore the original value and clear saved flag
-            Container.default.fatalErrorOnResolve = _originalFatalErrorOnResolveValue
-            _fatalErrorOnResolveValueSaved.store(false, ordering: .sequentiallyConsistent)
-        }
-    }
+    OpenTestContainerGuard.shared.enter()
+    defer { OpenTestContainerGuard.shared.exit() }
 
     let testContainer = TestContainer(parent: Container(parent: Container.current),
                                       unregisteredBehavior: unregisteredBehavior,
