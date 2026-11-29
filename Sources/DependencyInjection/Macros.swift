@@ -70,6 +70,56 @@ public macro Injected<T>(_ factory: AsyncFactory<T>) = #externalMacro(module: "D
 @attached(peer, names: prefixed(_), prefixed(`$`))
 public macro Injected<T>(_ factory: AsyncThrowingFactory<T>) = #externalMacro(module: "DependencyInjectionMacros", type: "InjectedAsyncThrowingMacro")
 
+/// Injects a dependency from a parameterized factory, resolved with `parameter` on every property access.
+///
+/// ```swift
+/// extension Container {
+///     static let client = Factory { (configuration: Configuration) in Client(configuration) }
+/// }
+///
+/// class WeatherService {
+///     @Injected(Container.client, .weather) var client: Client
+/// }
+/// ```
+///
+/// The parameter is evaluated once, when the owning object is initialized, like any stored
+/// property's initial value: it can be a literal, a static or a global, but not `self`.
+/// The projected value (`$client`) is the factory itself.
+///
+/// - Parameters:
+///   - factory: The ``ParameterizedSyncFactory`` to resolve from.
+///   - parameter: The parameter to resolve it with.
+@attached(accessor)
+@attached(peer, names: prefixed(_), prefixed(`$`))
+public macro Injected<P: Hashable & Sendable, T>(_ factory: ParameterizedSyncFactory<P, T>, _ parameter: P) = #externalMacro(module: "DependencyInjectionMacros", type: "InjectedSyncMacro")
+
+/// Injects from a ``ParameterizedSyncThrowingFactory``, resolved with `parameter` on every access. Wrapped value is `Result<T, any Error>`.
+///
+/// - Parameters:
+///   - factory: The ``ParameterizedSyncThrowingFactory`` to resolve from.
+///   - parameter: The parameter to resolve it with.
+@attached(accessor)
+@attached(peer, names: prefixed(_), prefixed(`$`))
+public macro Injected<P: Hashable & Sendable, T>(_ factory: ParameterizedSyncThrowingFactory<P, T>, _ parameter: P) = #externalMacro(module: "DependencyInjectionMacros", type: "InjectedSyncThrowingMacro")
+
+/// Injects from a ``ParameterizedAsyncFactory``, resolved with `parameter` on every access. Wrapped value is `Task<T, Never>`.
+///
+/// - Parameters:
+///   - factory: The ``ParameterizedAsyncFactory`` to resolve from.
+///   - parameter: The parameter to resolve it with.
+@attached(accessor)
+@attached(peer, names: prefixed(_), prefixed(`$`))
+public macro Injected<P: Hashable & Sendable, T>(_ factory: ParameterizedAsyncFactory<P, T>, _ parameter: P) = #externalMacro(module: "DependencyInjectionMacros", type: "InjectedAsyncMacro")
+
+/// Injects from a ``ParameterizedAsyncThrowingFactory``, resolved with `parameter` on every access. Wrapped value is `Task<T, any Error>`.
+///
+/// - Parameters:
+///   - factory: The ``ParameterizedAsyncThrowingFactory`` to resolve from.
+///   - parameter: The parameter to resolve it with.
+@attached(accessor)
+@attached(peer, names: prefixed(_), prefixed(`$`))
+public macro Injected<P: Hashable & Sendable, T>(_ factory: ParameterizedAsyncThrowingFactory<P, T>, _ parameter: P) = #externalMacro(module: "DependencyInjectionMacros", type: "InjectedAsyncThrowingMacro")
+
 // MARK: - @ConstructorInjected
 
 /// Injects a dependency that is resolved once when the owning type is initialized.
@@ -110,6 +160,52 @@ public macro ConstructorInjected<T>(_ factory: AsyncFactory<T>) = #externalMacro
 @attached(accessor)
 @attached(peer, names: prefixed(_), prefixed(`$`))
 public macro ConstructorInjected<T>(_ factory: AsyncThrowingFactory<T>) = #externalMacro(module: "DependencyInjectionMacros", type: "ConstructorInjectedAsyncThrowingMacro")
+
+/// Injects a dependency from a parameterized factory, resolved with `parameter` once, when the
+/// owning type is initialized.
+///
+/// ```swift
+/// class WeatherService {
+///     @ConstructorInjected(Container.client, .weather) var client: Client
+/// }
+/// ```
+///
+/// The parameter is evaluated at init, like any stored property's initial value: it can be a
+/// literal, a static or a global, but not `self`. The projected value (`$client`) is the factory.
+///
+/// - Parameters:
+///   - factory: The ``ParameterizedSyncFactory`` to resolve from.
+///   - parameter: The parameter to resolve it with.
+@attached(accessor)
+@attached(peer, names: prefixed(_), prefixed(`$`))
+public macro ConstructorInjected<P: Hashable & Sendable, T>(_ factory: ParameterizedSyncFactory<P, T>, _ parameter: P) = #externalMacro(module: "DependencyInjectionMacros", type: "ConstructorInjectedSyncMacro")
+
+/// Injects from a ``ParameterizedSyncThrowingFactory``, resolved with `parameter` once, at init. Wrapped value is `Result<T, any Error>`.
+///
+/// - Parameters:
+///   - factory: The ``ParameterizedSyncThrowingFactory`` to resolve from.
+///   - parameter: The parameter to resolve it with.
+@attached(accessor)
+@attached(peer, names: prefixed(_), prefixed(`$`))
+public macro ConstructorInjected<P: Hashable & Sendable, T>(_ factory: ParameterizedSyncThrowingFactory<P, T>, _ parameter: P) = #externalMacro(module: "DependencyInjectionMacros", type: "ConstructorInjectedSyncThrowingMacro")
+
+/// Injects from a ``ParameterizedAsyncFactory``, resolved with `parameter` once, at init. Wrapped value is `Task<T, Never>`.
+///
+/// - Parameters:
+///   - factory: The ``ParameterizedAsyncFactory`` to resolve from.
+///   - parameter: The parameter to resolve it with.
+@attached(accessor)
+@attached(peer, names: prefixed(_), prefixed(`$`))
+public macro ConstructorInjected<P: Hashable & Sendable, T>(_ factory: ParameterizedAsyncFactory<P, T>, _ parameter: P) = #externalMacro(module: "DependencyInjectionMacros", type: "ConstructorInjectedAsyncMacro")
+
+/// Injects from a ``ParameterizedAsyncThrowingFactory``, resolved with `parameter` once, at init. Wrapped value is `Task<T, any Error>`.
+///
+/// - Parameters:
+///   - factory: The ``ParameterizedAsyncThrowingFactory`` to resolve from.
+///   - parameter: The parameter to resolve it with.
+@attached(accessor)
+@attached(peer, names: prefixed(_), prefixed(`$`))
+public macro ConstructorInjected<P: Hashable & Sendable, T>(_ factory: ParameterizedAsyncThrowingFactory<P, T>, _ parameter: P) = #externalMacro(module: "DependencyInjectionMacros", type: "ConstructorInjectedAsyncThrowingMacro")
 
 // MARK: - @LazyInjected
 
@@ -160,6 +256,53 @@ public macro LazyInjected<T>(_ factory: AsyncFactory<T>) = #externalMacro(module
 @attached(peer, names: prefixed(_), prefixed(`$`))
 public macro LazyInjected<T>(_ factory: AsyncThrowingFactory<T>) = #externalMacro(module: "DependencyInjectionMacros", type: "LazyInjectedAsyncThrowingMacro")
 
+/// Injects a dependency from a parameterized factory, resolved with `parameter` on first access
+/// and then cached in the instance.
+///
+/// ```swift
+/// class WeatherService {
+///     @LazyInjected(Container.client, .weather) var client: Client
+/// }
+/// ```
+///
+/// The parameter is evaluated at init, like any stored property's initial value: it can be a
+/// literal, a static or a global, but not `self`. Sync factories resolve on the first read, in
+/// whatever `Container.current` is then; async ones start their task at init.
+///
+/// - Parameters:
+///   - factory: The ``ParameterizedSyncFactory`` to resolve from.
+///   - parameter: The parameter to resolve it with.
+@attached(accessor)
+@attached(peer, names: prefixed(_), prefixed(`$`))
+public macro LazyInjected<P: Hashable & Sendable, T>(_ factory: ParameterizedSyncFactory<P, T>, _ parameter: P) = #externalMacro(module: "DependencyInjectionMacros", type: "LazyInjectedSyncMacro")
+
+/// Injects from a ``ParameterizedSyncThrowingFactory``, resolved with `parameter` on first access. Wrapped value is `Result<T, any Error>`.
+///
+/// - Parameters:
+///   - factory: The ``ParameterizedSyncThrowingFactory`` to resolve from.
+///   - parameter: The parameter to resolve it with.
+@attached(accessor)
+@attached(peer, names: prefixed(_), prefixed(`$`))
+public macro LazyInjected<P: Hashable & Sendable, T>(_ factory: ParameterizedSyncThrowingFactory<P, T>, _ parameter: P) = #externalMacro(module: "DependencyInjectionMacros", type: "LazyInjectedSyncThrowingMacro")
+
+/// Injects from a ``ParameterizedAsyncFactory``, resolved with `parameter` on first access. Wrapped value is `Task<T, Never>`.
+///
+/// - Parameters:
+///   - factory: The ``ParameterizedAsyncFactory`` to resolve from.
+///   - parameter: The parameter to resolve it with.
+@attached(accessor)
+@attached(peer, names: prefixed(_), prefixed(`$`))
+public macro LazyInjected<P: Hashable & Sendable, T>(_ factory: ParameterizedAsyncFactory<P, T>, _ parameter: P) = #externalMacro(module: "DependencyInjectionMacros", type: "LazyInjectedAsyncMacro")
+
+/// Injects from a ``ParameterizedAsyncThrowingFactory``, resolved with `parameter` on first access. Wrapped value is `Task<T, any Error>`.
+///
+/// - Parameters:
+///   - factory: The ``ParameterizedAsyncThrowingFactory`` to resolve from.
+///   - parameter: The parameter to resolve it with.
+@attached(accessor)
+@attached(peer, names: prefixed(_), prefixed(`$`))
+public macro LazyInjected<P: Hashable & Sendable, T>(_ factory: ParameterizedAsyncThrowingFactory<P, T>, _ parameter: P) = #externalMacro(module: "DependencyInjectionMacros", type: "LazyInjectedAsyncThrowingMacro")
+
 // MARK: - @LazyRegister / @AutoRegister
 
 /// Declares a factory whose production resolver another module supplies with ``AutoRegister(_:)-(SyncFactory<T>)``.
@@ -202,3 +345,68 @@ public macro AutoRegister<T>(_ factory: AsyncFactory<T>) = #externalMacro(module
 
 @attached(peer)
 public macro AutoRegister<T>(_ factory: AsyncThrowingFactory<T>) = #externalMacro(module: "DependencyInjectionMacros", type: "AutoRegisterAsyncThrowingMacro")
+
+// MARK: - Parameterized factories without their parameter
+
+// A parameterized factory given to an injection macro without its parameter matches one of these
+// unavailable overloads, so the error says what's missing instead of "no exact matches".
+
+@available(*, unavailable, message: "this factory takes a parameter; pass it after the factory, as in @Injected(Container.client, parameter)")
+@attached(accessor)
+@attached(peer, names: prefixed(_), prefixed(`$`))
+public macro Injected<P: Hashable & Sendable, T>(_ factory: ParameterizedSyncFactory<P, T>) = #externalMacro(module: "DependencyInjectionMacros", type: "MissingParameterMacro")
+
+@available(*, unavailable, message: "this factory takes a parameter; pass it after the factory, as in @Injected(Container.client, parameter)")
+@attached(accessor)
+@attached(peer, names: prefixed(_), prefixed(`$`))
+public macro Injected<P: Hashable & Sendable, T>(_ factory: ParameterizedSyncThrowingFactory<P, T>) = #externalMacro(module: "DependencyInjectionMacros", type: "MissingParameterMacro")
+
+@available(*, unavailable, message: "this factory takes a parameter; pass it after the factory, as in @Injected(Container.client, parameter)")
+@attached(accessor)
+@attached(peer, names: prefixed(_), prefixed(`$`))
+public macro Injected<P: Hashable & Sendable, T>(_ factory: ParameterizedAsyncFactory<P, T>) = #externalMacro(module: "DependencyInjectionMacros", type: "MissingParameterMacro")
+
+@available(*, unavailable, message: "this factory takes a parameter; pass it after the factory, as in @Injected(Container.client, parameter)")
+@attached(accessor)
+@attached(peer, names: prefixed(_), prefixed(`$`))
+public macro Injected<P: Hashable & Sendable, T>(_ factory: ParameterizedAsyncThrowingFactory<P, T>) = #externalMacro(module: "DependencyInjectionMacros", type: "MissingParameterMacro")
+
+@available(*, unavailable, message: "this factory takes a parameter; pass it after the factory, as in @ConstructorInjected(Container.client, parameter)")
+@attached(accessor)
+@attached(peer, names: prefixed(_), prefixed(`$`))
+public macro ConstructorInjected<P: Hashable & Sendable, T>(_ factory: ParameterizedSyncFactory<P, T>) = #externalMacro(module: "DependencyInjectionMacros", type: "MissingParameterMacro")
+
+@available(*, unavailable, message: "this factory takes a parameter; pass it after the factory, as in @ConstructorInjected(Container.client, parameter)")
+@attached(accessor)
+@attached(peer, names: prefixed(_), prefixed(`$`))
+public macro ConstructorInjected<P: Hashable & Sendable, T>(_ factory: ParameterizedSyncThrowingFactory<P, T>) = #externalMacro(module: "DependencyInjectionMacros", type: "MissingParameterMacro")
+
+@available(*, unavailable, message: "this factory takes a parameter; pass it after the factory, as in @ConstructorInjected(Container.client, parameter)")
+@attached(accessor)
+@attached(peer, names: prefixed(_), prefixed(`$`))
+public macro ConstructorInjected<P: Hashable & Sendable, T>(_ factory: ParameterizedAsyncFactory<P, T>) = #externalMacro(module: "DependencyInjectionMacros", type: "MissingParameterMacro")
+
+@available(*, unavailable, message: "this factory takes a parameter; pass it after the factory, as in @ConstructorInjected(Container.client, parameter)")
+@attached(accessor)
+@attached(peer, names: prefixed(_), prefixed(`$`))
+public macro ConstructorInjected<P: Hashable & Sendable, T>(_ factory: ParameterizedAsyncThrowingFactory<P, T>) = #externalMacro(module: "DependencyInjectionMacros", type: "MissingParameterMacro")
+
+@available(*, unavailable, message: "this factory takes a parameter; pass it after the factory, as in @LazyInjected(Container.client, parameter)")
+@attached(accessor)
+@attached(peer, names: prefixed(_), prefixed(`$`))
+public macro LazyInjected<P: Hashable & Sendable, T>(_ factory: ParameterizedSyncFactory<P, T>) = #externalMacro(module: "DependencyInjectionMacros", type: "MissingParameterMacro")
+
+@available(*, unavailable, message: "this factory takes a parameter; pass it after the factory, as in @LazyInjected(Container.client, parameter)")
+@attached(accessor)
+@attached(peer, names: prefixed(_), prefixed(`$`))
+public macro LazyInjected<P: Hashable & Sendable, T>(_ factory: ParameterizedSyncThrowingFactory<P, T>) = #externalMacro(module: "DependencyInjectionMacros", type: "MissingParameterMacro")
+
+@available(*, unavailable, message: "this factory takes a parameter; pass it after the factory, as in @LazyInjected(Container.client, parameter)")
+@attached(accessor)
+@attached(peer, names: prefixed(_), prefixed(`$`))
+public macro LazyInjected<P: Hashable & Sendable, T>(_ factory: ParameterizedAsyncFactory<P, T>) = #externalMacro(module: "DependencyInjectionMacros", type: "MissingParameterMacro")
+
+@available(*, unavailable, message: "this factory takes a parameter; pass it after the factory, as in @LazyInjected(Container.client, parameter)")
+@attached(accessor)
+@attached(peer, names: prefixed(_), prefixed(`$`))
+public macro LazyInjected<P: Hashable & Sendable, T>(_ factory: ParameterizedAsyncThrowingFactory<P, T>) = #externalMacro(module: "DependencyInjectionMacros", type: "MissingParameterMacro")

@@ -36,6 +36,27 @@ public struct InjectedResolver<Value, Factory: Sendable>: Sendable {
         self.factory = factory
     }
 
+    /// Resolves a ``ParameterizedSyncFactory`` with `parameter` on every access.
+    public init<P>(_ factory: Factory, _ parameter: P, file: String = #file, line: UInt = #line, function: String = #function) where Factory == ParameterizedSyncFactory<P, Value> {
+        getter = { factory(parameter, file: file, line: line, function: function) }
+        self.factory = factory
+    }
+
+    public init<P, D>(_ factory: Factory, _ parameter: P, file: String = #file, line: UInt = #line, function: String = #function) where Factory == ParameterizedSyncThrowingFactory<P, D>, Value == Result<D, any Error> {
+        getter = { Result { try factory(parameter, file: file, line: line, function: function) } }
+        self.factory = factory
+    }
+
+    public init<P, D>(_ factory: Factory, _ parameter: P, file: String = #file, line: UInt = #line, function: String = #function) where Factory == ParameterizedAsyncFactory<P, D>, Value == Task<D, Never> {
+        getter = { Task { await factory(parameter, file: file, line: line, function: function) } }
+        self.factory = factory
+    }
+
+    public init<P, D>(_ factory: Factory, _ parameter: P, file: String = #file, line: UInt = #line, function: String = #function) where Factory == ParameterizedAsyncThrowingFactory<P, D>, Value == Task<D, any Error> {
+        getter = { Task { try await factory(parameter, file: file, line: line, function: function) } }
+        self.factory = factory
+    }
+
     /// The resolved dependency value. Calls the factory on every access.
     public var wrappedValue: Value {
         getter()

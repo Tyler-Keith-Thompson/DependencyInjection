@@ -43,6 +43,33 @@ public final class ConstructorInjectedResolver<Value, Factory: Sendable>: @unche
         cleanup = task.cancel
     }
 
+    /// Resolves a ``ParameterizedSyncFactory`` with `parameter` once, at init.
+    public init<P>(_ factory: Factory, _ parameter: P, file: String = #file, line: UInt = #line, function: String = #function) where Factory == ParameterizedSyncFactory<P, Value> {
+        wrappedValue = factory(parameter, file: file, line: line, function: function)
+        self.factory = factory
+        cleanup = { }
+    }
+
+    public init<P, D>(_ factory: Factory, _ parameter: P, file: String = #file, line: UInt = #line, function: String = #function) where Factory == ParameterizedSyncThrowingFactory<P, D>, Value == Result<D, any Error> {
+        wrappedValue = Result { try factory(parameter, file: file, line: line, function: function) }
+        self.factory = factory
+        cleanup = { }
+    }
+
+    public init<P, D>(_ factory: Factory, _ parameter: P, file: String = #file, line: UInt = #line, function: String = #function) where Factory == ParameterizedAsyncFactory<P, D>, Value == Task<D, Never> {
+        let task = Task { await factory(parameter, file: file, line: line, function: function) }
+        wrappedValue = task
+        self.factory = factory
+        cleanup = task.cancel
+    }
+
+    public init<P, D>(_ factory: Factory, _ parameter: P, file: String = #file, line: UInt = #line, function: String = #function) where Factory == ParameterizedAsyncThrowingFactory<P, D>, Value == Task<D, any Error> {
+        let task = Task { try await factory(parameter, file: file, line: line, function: function) }
+        wrappedValue = task
+        self.factory = factory
+        cleanup = task.cancel
+    }
+
     deinit {
         cleanup()
     }

@@ -16,6 +16,22 @@ let client = Container.client(.shared)
 
 All four effect kinds are available: the closure can be plain, `throws`, `async` or `async throws`, and you get a ``ParameterizedSyncFactory``, ``ParameterizedSyncThrowingFactory``, ``ParameterizedAsyncFactory`` or ``ParameterizedAsyncThrowingFactory``. The parameter must be `Hashable` and `Sendable`. To take several values, use a struct.
 
+## Injecting with the macros
+
+`@Injected`, `@ConstructorInjected` and `@LazyInjected` take the parameter after the factory:
+
+```swift
+class WeatherService {
+    @ConstructorInjected(Container.client, URLSession.shared) var client: RESTClient
+}
+```
+
+Each macro resolves when it would for a plain factory: `@Injected` on every read, `@ConstructorInjected` once at init, and `@LazyInjected` on the first read (or, for an async factory, in a task started at init). The declared type follows the factory's effects as usual: `Result<RESTClient, any Error>` for a throwing factory, `Task<RESTClient, Never>` or `Task<RESTClient, any Error>` for an async one.
+
+The parameter is evaluated once, when the object is initialized, like a stored property's initial value. So it can be a literal, a static or a global, but not `self` or another instance property. To configure each instance differently, resolve the factory in `init` instead: `client = Container.client(session)`.
+
+The projected value is the factory itself, so `$client.register { session in MockClient(session: session) }` works as for any factory. Leaving the parameter out, or passing a value of the wrong type, is a compile error: "'ConstructorInjected' is unavailable: this factory takes a parameter", or the usual type mismatch.
+
 ## Registering and testing
 
 A registration replaces the whole resolver, so it receives the parameter too:

@@ -38,6 +38,14 @@ extension Macro {
         }
 
         let modifierPrefix = modifiersExcludingAccess.joined(separator: " ")
+        if let parameterExpr = parameterExpression(from: node) {
+            // A parameterized factory's type names its parameter type, which the declaration
+            // doesn't spell, so `$name` is a stored `let` whose type is inferred from the factory.
+            return [
+                DeclSyntax(stringLiteral: "private \(modifierPrefix) let \(privateName) = \(resolverType)(\(factoryExpr), \(parameterExpr), file: #file, line: #line, function: #function)"),
+                DeclSyntax(stringLiteral: (modifiers + ["let \(projectedName) = \(factoryExpr)"]).joined(separator: " "))
+            ]
+        }
         return [
             DeclSyntax(stringLiteral: "private \(modifierPrefix) let \(privateName) = \(resolverType)(\(factoryExpr), file: #file, line: #line, function: #function)"),
             DeclSyntax(stringLiteral: """
@@ -65,7 +73,15 @@ extension Macro {
 
         return first.expression.description.trimmingCharacters(in: .whitespacesAndNewlines)
     }
-    
+
+    /// The parameter of a parameterized factory: the attribute's second argument, if any.
+    static func parameterExpression(from attr: AttributeSyntax) -> String? {
+        guard let arguments = attr.arguments?.as(LabeledExprListSyntax.self), arguments.count > 1 else {
+            return nil
+        }
+        return arguments[arguments.index(after: arguments.startIndex)].expression.trimmedDescription
+    }
+
     /// The dependency type `T` for the projected `$property: <Factory><T>`.
     ///
     /// Only the wrapper the factory kind actually uses is unwrapped:

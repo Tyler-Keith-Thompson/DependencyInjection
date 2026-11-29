@@ -18,3 +18,5 @@ jobs:
         run: swift test --use-integrated-swift-driver
       - name: Check linked factory builds
         run: Scripts/check-linked-factory-builds.sh
+      - name: Check parameterized macro builds
+        run: Scripts/check-parameterized-macro-builds.sh
