@@ -20,7 +20,7 @@ Dependency injection for Swift 6. Factories can be sync or async, throwing or no
 ## Requirements
 
 - Swift 6.4+
-- iOS 17+ / macOS 13+ / watchOS 10+ / tvOS 17+
+- iOS 17+ / macOS 13+ / watchOS 10+ / tvOS 17+, Linux, and WebAssembly (`wasm32-unknown-wasi`). See [Platforms](https://tyler-keith-thompson.github.io/DependencyInjection/DependencyInjection/documentation/dependencyinjection/platforms).
 
 ## Installation
 
@@ -121,6 +121,7 @@ The full guide lives in the DocC documentation:
 - [Detached tasks and context propagation](https://tyler-keith-thompson.github.io/DependencyInjection/DependencyInjection/documentation/dependencyinjection/contextpropagation): `Task.detached`, server request handlers and other callbacks.
 - [Testing](https://tyler-keith-thompson.github.io/DependencyInjection/DependencyInjection/documentation/dependencyinjection/testing): test containers, missing test doubles, leaked resolutions and shared test defaults.
 - [Architecture](https://tyler-keith-thompson.github.io/DependencyInjection/DependencyInjection/documentation/dependencyinjection/architecture): how resolution works and what keeps it thread-safe.
+- [Platforms](https://tyler-keith-thompson.github.io/DependencyInjection/DependencyInjection/documentation/dependencyinjection/platforms): where the package builds, and what dispatched work does differently on Apple platforms in debug builds.
 
 The API reference is there too.
 

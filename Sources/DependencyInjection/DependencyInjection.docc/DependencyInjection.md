@@ -35,6 +35,7 @@ class OrderService {
 ### How it works
 
 - <doc:Architecture>
+- <doc:Platforms>
 
 ### Factories
 
