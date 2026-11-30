@@ -116,8 +116,17 @@ enum CycleDetection {
 
     private static func currentOwner() -> Int {
         withUnsafeCurrentTask { task in
-            task?.hashValue ?? pthread_self().hashValue
+            task?.hashValue ?? currentThread()
         }
+    }
+
+    private static func currentThread() -> Int {
+        #if os(WASI) && !_runtime(_multithreaded)
+        // Single-threaded wasm32-wasi has no pthread_self, and code outside a task all runs on the one thread.
+        return 0
+        #else
+        return pthread_self().hashValue
+        #endif
     }
 
     static func message(for cycle: [Step]) -> String {

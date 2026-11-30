@@ -26,3 +26,27 @@ jobs:
         run: Scripts/check-linked-factory-builds.sh
       - name: Check parameterized macro builds
         run: Scripts/check-parameterized-macro-builds.sh
+
+  # Builds the library for wasm32-wasi, debug and release. The Swift SDK for WebAssembly must
+  # match the compiler exactly, so the container pins the patch release and the SDK is that
+  # release's (swift.org).
+  wasi:
+    runs-on: ubuntu-latest
+    container: swift:6.4.3
+    env:
+      WASM_SDK_URL: https://download.swift.org/swift-6.4.3-release/wasm-sdk/swift-6.4.3-RELEASE/swift-6.4.3-RELEASE_wasm.artifactbundle.tar.gz
+      WASM_SDK_SHA256: 5f24408dc9737ce4cb23b7e3ed4306cabfa02cc02f22ab260b14579b955d4b12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: .build
+          key: ${{ runner.os }}-wasi-spm-${{ hashFiles('Package.resolved', '*/Package.resolved') }}
+          restore-keys: |
+            ${{ runner.os }}-wasi-spm-
+      - name: Install the WebAssembly SDK
+        run: swift sdk install "$WASM_SDK_URL" --checksum "$WASM_SDK_SHA256"
+      - name: Build for WASI (debug)
+        run: swift build --target DependencyInjection --swift-sdk swift-6.4.3-RELEASE_wasm
+      - name: Build for WASI (release)
+        run: swift build -c release --target DependencyInjection --swift-sdk swift-6.4.3-RELEASE_wasm
