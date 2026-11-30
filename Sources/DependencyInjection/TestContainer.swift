@@ -134,6 +134,9 @@ final class TestContainer: Container, @unchecked Sendable {
         if let registered = storage?.syncRegistrations.currentResolver() {
             return factory.scope.resolve(resolver: registered)
         }
+        if let testResolver = factory.testResolver {
+            return factory.scope.resolve(resolver: testResolver)
+        }
 
         #if DEBUG
         guard executingTest else {
@@ -168,6 +171,9 @@ final class TestContainer: Container, @unchecked Sendable {
         }
         if let registered = storage?.syncThrowingRegistrations.currentResolver() {
             return try factory.scope.resolve(resolver: registered)
+        }
+        if let testResolver = factory.testResolver {
+            return try factory.scope.resolve(resolver: testResolver)
         }
 
         #if DEBUG
@@ -204,6 +210,9 @@ final class TestContainer: Container, @unchecked Sendable {
         if let registered = storage?.asyncRegistrations.currentResolver() {
             return await factory.scope.resolve(resolver: registered)
         }
+        if let testResolver = factory.testResolver {
+            return await factory.scope.resolve(resolver: testResolver)
+        }
 
         #if DEBUG
         guard executingTest else {
@@ -238,6 +247,9 @@ final class TestContainer: Container, @unchecked Sendable {
         }
         if let registered = storage?.asyncThrowingRegistrations.currentResolver() {
             return try await factory.scope.resolve(resolver: registered)
+        }
+        if let testResolver = factory.testResolver {
+            return try await factory.scope.resolve(resolver: testResolver)
         }
 
         #if DEBUG

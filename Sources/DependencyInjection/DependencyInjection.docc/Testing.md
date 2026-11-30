@@ -40,7 +40,7 @@ While any test container is open, every test in the binary that resolves depende
 
 ## Missing test doubles
 
-Resolving a factory that has no registration in the test container calls `fatalError` by default (see ``UnregisteredBehavior``). The message gives the file, line and function of both the resolution and the test container, so a missing test double shows up at once:
+Resolving a factory that has no registration in the test container, and no test value of its own, calls `fatalError` by default (see ``UnregisteredBehavior``). The message gives the file, line and function of both the resolution and the test container, so a missing test double shows up at once:
 
 ```swift
 // Crashes with:
@@ -52,6 +52,24 @@ withTestContainer {
     service.placeOrder()         // Container.logger has no registration
 }
 ```
+
+## A test value on the factory
+
+A factory can declare the value tests get, so every test container resolves it with no setup. This suits a library whose factory needs a fresh instance in each test:
+
+```swift
+extension Container {
+    static let store = Factory(scope: .cached, testValue: { Store() }) { Store.live }
+}
+
+@Test func addsItem() {
+    withTestContainer {
+        Container.store().add("milk") // a new Store, cached in this test container only
+    }
+}
+```
+
+The test container uses the test value only when nothing else applies. A `register` in the test container, an entry in `withTestContainer(defaults:)`, `useProduction()` and `useParentContainer()` all take precedence. The scope applies as usual: a `.cached` test value is created once per test container, so tests running in parallel each get their own. Outside a test container the factory always resolves with its production resolver.
 
 ## Using real resolvers in a test
 

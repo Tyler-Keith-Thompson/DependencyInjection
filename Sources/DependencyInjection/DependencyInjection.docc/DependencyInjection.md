@@ -39,7 +39,7 @@ class OrderService {
 
 ### Factories
 
-- ``Factory(scope:resolver:)->SyncFactory<Dependency>``
+- ``Factory(scope:testValue:resolver:)->SyncFactory<Dependency>``
 - ``SyncFactory``
 - ``SyncThrowingFactory``
 - ``AsyncFactory``

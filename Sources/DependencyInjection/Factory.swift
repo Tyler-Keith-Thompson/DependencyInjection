@@ -36,7 +36,7 @@ extension _Factory {
 /// and cannot throw. Use it for dependencies that can be created immediately without
 /// error handling.
 ///
-/// You typically create instances via the ``Factory(scope:resolver:)->SyncFactory<Dependency>`` function
+/// You typically create instances via the ``Factory(scope:testValue:resolver:)->SyncFactory<Dependency>`` function
 /// and store them as static properties on ``Container``:
 ///
 /// ```swift
@@ -57,9 +57,15 @@ public final class SyncFactory<Dependency>: _Factory, @unchecked Sendable {
     /// The scope that controls instance lifetime for this factory.
     public let scope: Scope
     let resolver: Resolver
-    init(scope: Scope, resolver: @escaping Resolver) {
+    /// The resolver a test container uses when nothing in it registers this factory.
+    let testResolver: Resolver?
+    convenience init(scope: Scope, resolver: @escaping Resolver) {
+        self.init(scope: scope, testResolver: nil, resolver: resolver)
+    }
+    init(scope: Scope, testResolver: Resolver?, resolver: @escaping Resolver) {
         self.scope = scope
         self.resolver = resolver
+        self.testResolver = testResolver
         Container.default.register(factory: self)
     }
 
@@ -174,9 +180,15 @@ public final class SyncThrowingFactory<Dependency>: _Factory, @unchecked Sendabl
     public let scope: Scope
     let resolver: Resolver
 
-    init(scope: Scope, resolver: @escaping Resolver) {
+    /// The resolver a test container uses when nothing in it registers this factory.
+    let testResolver: Resolver?
+    convenience init(scope: Scope, resolver: @escaping Resolver) {
+        self.init(scope: scope, testResolver: nil, resolver: resolver)
+    }
+    init(scope: Scope, testResolver: Resolver?, resolver: @escaping Resolver) {
         self.scope = scope
         self.resolver = resolver
+        self.testResolver = testResolver
         Container.default.register(factory: self)
     }
 
@@ -276,9 +288,15 @@ public final class AsyncFactory<Dependency: Sendable>: _Factory, @unchecked Send
     /// The scope that controls instance lifetime for this factory.
     public let scope: Scope
     let resolver: Resolver
-    init(scope: Scope, resolver: @escaping Resolver) {
+    /// The resolver a test container uses when nothing in it registers this factory.
+    let testResolver: Resolver?
+    convenience init(scope: Scope, resolver: @escaping Resolver) {
+        self.init(scope: scope, testResolver: nil, resolver: resolver)
+    }
+    init(scope: Scope, testResolver: Resolver?, resolver: @escaping Resolver) {
         self.scope = scope
         self.resolver = resolver
+        self.testResolver = testResolver
         Container.default.register(factory: self)
     }
 
@@ -375,9 +393,15 @@ public final class AsyncThrowingFactory<Dependency: Sendable>: _Factory, @unchec
     /// The scope that controls instance lifetime for this factory.
     public let scope: Scope
     let resolver: Resolver
-    init(scope: Scope, resolver: @escaping Resolver) {
+    /// The resolver a test container uses when nothing in it registers this factory.
+    let testResolver: Resolver?
+    convenience init(scope: Scope, resolver: @escaping Resolver) {
+        self.init(scope: scope, testResolver: nil, resolver: resolver)
+    }
+    init(scope: Scope, testResolver: Resolver?, resolver: @escaping Resolver) {
         self.scope = scope
         self.resolver = resolver
+        self.testResolver = testResolver
         Container.default.register(factory: self)
     }
 
@@ -463,6 +487,7 @@ public final class AsyncThrowingFactory<Dependency: Sendable>: _Factory, @unchec
 /// extension Container {
 ///     static let logger = Factory { ConsoleLogger() as Logger }
 ///     static let analytics = Factory(scope: .cached) { AnalyticsService() }
+///     static let store = Factory(scope: .cached, testValue: { Store() }) { Store.live }
 /// }
 /// ```
 ///
@@ -471,10 +496,14 @@ public final class AsyncThrowingFactory<Dependency: Sendable>: _Factory, @unchec
 ///
 /// - Parameters:
 ///   - scope: The lifetime strategy for resolved instances. Defaults to ``Scope/unique``.
+///   - testValue: The resolver a test container uses when nothing in it registers the factory,
+///     in place of treating it as unregistered. A registration, a test default,
+///     `useProduction()` and `useParentContainer()` take precedence. Outside a test container it
+///     is never used. Defaults to `nil`.
 ///   - resolver: A closure that creates the dependency.
 /// - Returns: A ``SyncFactory`` for the dependency type.
-public func Factory<Dependency>(scope: Scope = .unique, resolver: @escaping () -> Dependency) -> SyncFactory<Dependency> {
-    .init(scope: scope, resolver: resolver)
+public func Factory<Dependency>(scope: Scope = .unique, testValue: (() -> Dependency)? = nil, resolver: @escaping () -> Dependency) -> SyncFactory<Dependency> {
+    .init(scope: scope, testResolver: testValue, resolver: resolver)
 }
 
 /// Creates a synchronous, throwing factory.
@@ -489,10 +518,14 @@ public func Factory<Dependency>(scope: Scope = .unique, resolver: @escaping () -
 ///
 /// - Parameters:
 ///   - scope: The lifetime strategy for resolved instances. Defaults to ``Scope/unique``.
+///   - testValue: The resolver a test container uses when nothing in it registers the factory,
+///     in place of treating it as unregistered. A registration, a test default,
+///     `useProduction()` and `useParentContainer()` take precedence. Outside a test container it
+///     is never used. Defaults to `nil`.
 ///   - resolver: A closure that creates the dependency or throws.
 /// - Returns: A ``SyncThrowingFactory`` for the dependency type.
-public func Factory<Dependency>(scope: Scope = .unique, resolver: @escaping () throws -> Dependency) -> SyncThrowingFactory<Dependency> {
-    .init(scope: scope, resolver: resolver)
+public func Factory<Dependency>(scope: Scope = .unique, testValue: (() throws -> Dependency)? = nil, resolver: @escaping () throws -> Dependency) -> SyncThrowingFactory<Dependency> {
+    .init(scope: scope, testResolver: testValue, resolver: resolver)
 }
 
 /// Creates an asynchronous, non-throwing factory.
@@ -507,10 +540,14 @@ public func Factory<Dependency>(scope: Scope = .unique, resolver: @escaping () t
 ///
 /// - Parameters:
 ///   - scope: The lifetime strategy for resolved instances. Defaults to ``Scope/unique``.
+///   - testValue: The resolver a test container uses when nothing in it registers the factory,
+///     in place of treating it as unregistered. A registration, a test default,
+///     `useProduction()` and `useParentContainer()` take precedence. Outside a test container it
+///     is never used. Defaults to `nil`.
 ///   - resolver: A `Sendable` closure that asynchronously creates the dependency.
 /// - Returns: An ``AsyncFactory`` for the dependency type.
-public func Factory<Dependency>(scope: Scope = .unique, resolver: @Sendable @escaping () async -> Dependency) -> AsyncFactory<Dependency> {
-    .init(scope: scope, resolver: resolver)
+public func Factory<Dependency>(scope: Scope = .unique, testValue: (@Sendable () async -> Dependency)? = nil, resolver: @Sendable @escaping () async -> Dependency) -> AsyncFactory<Dependency> {
+    .init(scope: scope, testResolver: testValue, resolver: resolver)
 }
 
 /// Creates an asynchronous, throwing factory.
@@ -525,8 +562,12 @@ public func Factory<Dependency>(scope: Scope = .unique, resolver: @Sendable @esc
 ///
 /// - Parameters:
 ///   - scope: The lifetime strategy for resolved instances. Defaults to ``Scope/unique``.
+///   - testValue: The resolver a test container uses when nothing in it registers the factory,
+///     in place of treating it as unregistered. A registration, a test default,
+///     `useProduction()` and `useParentContainer()` take precedence. Outside a test container it
+///     is never used. Defaults to `nil`.
 ///   - resolver: A `Sendable` closure that asynchronously creates the dependency or throws.
 /// - Returns: An ``AsyncThrowingFactory`` for the dependency type.
-public func Factory<Dependency>(scope: Scope = .unique, resolver: @Sendable @escaping () async throws -> Dependency) -> AsyncThrowingFactory<Dependency> {
-    .init(scope: scope, resolver: resolver)
+public func Factory<Dependency>(scope: Scope = .unique, testValue: (@Sendable () async throws -> Dependency)? = nil, resolver: @Sendable @escaping () async throws -> Dependency) -> AsyncThrowingFactory<Dependency> {
+    .init(scope: scope, testResolver: testValue, resolver: resolver)
 }
