@@ -39,7 +39,7 @@ public extension SyncFactory {
     internal func testValue(_ resolver: @escaping Resolver, beforeApply: @escaping @Sendable () -> Void) -> FactoryDefault {
         FactoryDefault { [weak self] c in
             guard let self else { return }
-            (self.scope as? ScopeWithCache)?.cache.clear()
+            (self.scope as? ScopeWithCache)?.cache.clear(in: c)
             beforeApply()
             c.addResolver(for: self, resolver: resolver)
         }
@@ -58,7 +58,7 @@ public extension SyncThrowingFactory {
     internal func testValue(_ resolver: @escaping Resolver, beforeApply: @escaping @Sendable () -> Void) -> FactoryDefault {
         FactoryDefault { [weak self] c in
             guard let self else { return }
-            (self.scope as? ScopeWithCache)?.cache.clear()
+            (self.scope as? ScopeWithCache)?.cache.clear(in: c)
             beforeApply()
             c.addResolver(for: self, resolver: resolver)
         }
@@ -77,7 +77,7 @@ public extension AsyncFactory {
     internal func testValue(_ resolver: @escaping Resolver, beforeApply: @escaping @Sendable () -> Void) -> FactoryDefault {
         FactoryDefault { [weak self] c in
             guard let self else { return }
-            (self.scope as? ScopeWithCache)?.cache.clear()
+            (self.scope as? ScopeWithCache)?.cache.clear(in: c)
             beforeApply()
             c.addResolver(for: self, resolver: resolver)
         }
@@ -96,7 +96,7 @@ public extension AsyncThrowingFactory {
     internal func testValue(_ resolver: @escaping Resolver, beforeApply: @escaping @Sendable () -> Void) -> FactoryDefault {
         FactoryDefault { [weak self] c in
             guard let self else { return }
-            (self.scope as? ScopeWithCache)?.cache.clear()
+            (self.scope as? ScopeWithCache)?.cache.clear(in: c)
             beforeApply()
             c.addResolver(for: self, resolver: resolver)
         }

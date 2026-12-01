@@ -96,7 +96,7 @@ public final class SyncFactory<Dependency>: _Factory, @unchecked Sendable {
     ///
     /// - Parameter resolver: The closure that creates the dependency.
     public func register(_ resolver: @escaping Resolver) {
-        (scope as? ScopeWithCache)?.cache.clear()
+        (scope as? ScopeWithCache)?.cache.clear(in: Container.current)
         Container.current.addResolver(for: self, resolver: resolver)
     }
 
@@ -196,7 +196,7 @@ public final class SyncThrowingFactory<Dependency>: _Factory, @unchecked Sendabl
     ///
     /// - Parameter resolver: The closure that creates the dependency.
     public func register(_ resolver: @escaping Resolver) {
-        (scope as? ScopeWithCache)?.cache.clear()
+        (scope as? ScopeWithCache)?.cache.clear(in: Container.current)
         Container.current.addResolver(for: self, resolver: resolver)
     }
 
@@ -297,7 +297,7 @@ public final class AsyncFactory<Dependency: Sendable>: _Factory, @unchecked Send
     ///
     /// - Parameter resolver: The closure that creates the dependency.
     public func register(_ resolver: @escaping Resolver) {
-        (scope as? ScopeWithCache)?.cache.clear()
+        (scope as? ScopeWithCache)?.cache.clear(in: Container.current)
         Container.current.addResolver(for: self, resolver: resolver)
     }
 
@@ -397,7 +397,7 @@ public final class AsyncThrowingFactory<Dependency: Sendable>: _Factory, @unchec
     ///
     /// - Parameter resolver: The closure that creates the dependency.
     public func register(_ resolver: @escaping Resolver) {
-        (scope as? ScopeWithCache)?.cache.clear()
+        (scope as? ScopeWithCache)?.cache.clear(in: Container.current)
         Container.current.addResolver(for: self, resolver: resolver)
     }
 

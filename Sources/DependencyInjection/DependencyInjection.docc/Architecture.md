@@ -19,8 +19,8 @@ Factory (Sync|SyncThrowing|Async|AsyncThrowing)
 
 Scope
   |-- UniqueScope            Always calls the resolver
-  |-- CachedScope            Per-container strong cache + async task deduplication
-  '-- SharedScope            Per-container weak cache + async task deduplication
+  |-- CachedScope            Strong cache on the registering container + async task deduplication
+  '-- SharedScope            Weak cache on the registering container + async task deduplication
 
 TestContainer (extends Container)
   |-- executingTest           Atomic flag for leak detection window
@@ -56,11 +56,11 @@ In a test container with no registration for the factory, the leaked resolution 
 
 ## Caches and containers
 
-The strong and weak caches key their entries by container identity. As a result:
+The strong and weak caches key their entries by container identity. A resolution reads and writes the entry of one container, the factory's cache home: the nearest container, from the current one up, that registers a resolver for the factory. The search stops at a test container, and otherwise at the root. As a result:
 
-- each `withTestContainer` block gets its own cache entries;
-- concurrent tests never share a `.cached` instance;
-- in production, the default container's entries last as you'd expect;
-- cache lookups never go above a test container. A `withNestedContainer` inside a test reads values cached in itself, its parents and the test container, but nothing cached above the test container.
+- with no overrides, every container in the app shares the root's entry, whichever resolves first;
+- an override's value is cached in the container that registered it and never reaches its parents;
+- each `withTestContainer` block gets its own cache entries, so concurrent tests never share a `.cached` instance;
+- nothing in a test reads or writes an entry above the test container, `useParentContainer()` included.
 
-Registering a resolver on a `.cached` or `.shared` factory clears its cache, so the next resolution uses the new resolver.
+Registering a resolver on a `.cached` or `.shared` factory clears the registering container's entry, so the next resolution there uses the new resolver.

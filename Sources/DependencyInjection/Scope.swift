@@ -42,19 +42,19 @@ protocol ScopeWithCache {
 ///
 /// You can subclass `Scope` to create custom lifetime strategies.
 open class Scope: @unchecked Sendable {
-    func resolve<D>(resolver: @escaping SyncFactory<D>.Resolver) -> D {
+    func resolve<D>(in home: Container, resolver: @escaping SyncFactory<D>.Resolver) -> D {
         resolver()
     }
 
-    func resolve<D>(resolver: @escaping SyncThrowingFactory<D>.Resolver) throws -> D {
+    func resolve<D>(in home: Container, resolver: @escaping SyncThrowingFactory<D>.Resolver) throws -> D {
         try resolver()
     }
 
-    func resolve<D>(resolver: @escaping AsyncFactory<D>.Resolver) async -> D {
+    func resolve<D>(in home: Container, resolver: @escaping AsyncFactory<D>.Resolver) async -> D {
         await resolver()
     }
 
-    func resolve<D>(resolver: @escaping AsyncThrowingFactory<D>.Resolver) async throws -> D {
+    func resolve<D>(in home: Container, resolver: @escaping AsyncThrowingFactory<D>.Resolver) async throws -> D {
         try await resolver()
     }
 }
@@ -65,9 +65,11 @@ extension Scope {
 
     /// A scope that creates the instance once and caches it with a strong reference.
     ///
-    /// The cached instance lives for the lifetime of its container. Each container
-    /// (including test containers) gets its own cache entry, so cached singletons in
-    /// tests never collide with production or other tests.
+    /// The instance lives on the container that registers its resolver: the root container
+    /// for the factory's own resolver, so nested containers and `Container.default` share one
+    /// instance, or the nested container that registered an override, so the override never
+    /// leaks out of it. Each test container keeps its own instance, so tests never collide
+    /// with production or with each other.
     ///
     /// For async factories, concurrent resolutions are deduplicated -- only one task
     /// runs the resolver and all callers await the same result.
@@ -89,9 +91,9 @@ public final class UniqueScope: Scope, @unchecked Sendable { }
 
 /// A scope that caches the resolved instance with a strong reference.
 ///
-/// Once resolved, the same instance is returned for all subsequent resolutions
-/// within the same container. The cache is per-container, so test containers
-/// get their own isolated cache entries.
+/// Once resolved, the same instance is returned for all subsequent resolutions that reach
+/// the same registration: one instance per app for the factory's own resolver, one per
+/// container for an override registered in it, and one per test container in tests.
 ///
 /// For async factories, resolution is serialized on an internal global actor and concurrent
 /// callers are deduplicated -- only one task runs the resolver.
@@ -101,33 +103,33 @@ public final class CachedScope: Scope, ScopeWithCache, @unchecked Sendable {
     public let cache: any Cache = StrongCache()
     private var taskStorage = [ObjectIdentifier: Any]()
 
-    override func resolve<D>(resolver: @escaping SyncFactory<D>.Resolver) -> D {
+    override func resolve<D>(in home: Container, resolver: @escaping SyncFactory<D>.Resolver) -> D {
         lock.protect {
-            if cache.hasValue, let result = cache() as? D {
+            if cache.hasValue(in: home), let result = cache.value(in: home) as? D {
                 return result
             }
             let resolved = resolver()
-            cache.register(resolved)
+            cache.register(resolved, in: home)
             return resolved
         }
     }
 
-    override func resolve<D>(resolver: @escaping SyncThrowingFactory<D>.Resolver) throws -> D {
+    override func resolve<D>(in home: Container, resolver: @escaping SyncThrowingFactory<D>.Resolver) throws -> D {
         try lock.protect {
-            if cache.hasValue, let result = cache() as? D {
+            if cache.hasValue(in: home), let result = cache.value(in: home) as? D {
                 return result
             }
             let resolved = try resolver()
-            cache.register(resolved)
+            cache.register(resolved, in: home)
             return resolved
         }
     }
 
-    @DIActor override func resolve<D>(resolver: @escaping AsyncFactory<D>.Resolver) async -> D {
-        if cache.hasValue, let result = cache() as? D {
+    @DIActor override func resolve<D>(in home: Container, resolver: @escaping AsyncFactory<D>.Resolver) async -> D {
+        if cache.hasValue(in: home), let result = cache.value(in: home) as? D {
             return result
         }
-        let containerId = ObjectIdentifier(Container.current)
+        let containerId = ObjectIdentifier(home)
         if let task = lock.protect({ self.taskStorage[containerId] }) as? Task<D, Never> {
             return await task.value
         }
@@ -137,7 +139,7 @@ public final class CachedScope: Scope, ScopeWithCache, @unchecked Sendable {
             let resolved = await CycleDetection.adopting(waiting) { await resolver() }
             if let self {
                 self.lock.protect {
-                    self.cache.register(resolved)
+                    self.cache.register(resolved, in: home)
                 }
             }
             return resolved
@@ -146,11 +148,11 @@ public final class CachedScope: Scope, ScopeWithCache, @unchecked Sendable {
         return await task.value
     }
 
-    @DIActor override func resolve<D>(resolver: @escaping AsyncThrowingFactory<D>.Resolver) async throws -> D {
-        if cache.hasValue, let result = cache() as? D {
+    @DIActor override func resolve<D>(in home: Container, resolver: @escaping AsyncThrowingFactory<D>.Resolver) async throws -> D {
+        if cache.hasValue(in: home), let result = cache.value(in: home) as? D {
             return result
         }
-        let containerId = ObjectIdentifier(Container.current)
+        let containerId = ObjectIdentifier(home)
         if let task = lock.protect({ self.taskStorage[containerId] }) as? Task<D, any Error> {
             return try await task.value
         }
@@ -160,7 +162,7 @@ public final class CachedScope: Scope, ScopeWithCache, @unchecked Sendable {
             let resolved = try await CycleDetection.adopting(waiting) { try await resolver() }
             if let self {
                 self.lock.protect {
-                    self.cache.register(resolved)
+                    self.cache.register(resolved, in: home)
                 }
             }
             return resolved
@@ -183,33 +185,33 @@ public final class SharedScope: Scope, ScopeWithCache, @unchecked Sendable {
     public let cache: any Cache = WeakCache()
     private var taskStorage = [ObjectIdentifier: Any]()
 
-    override func resolve<D>(resolver: @escaping SyncFactory<D>.Resolver) -> D {
+    override func resolve<D>(in home: Container, resolver: @escaping SyncFactory<D>.Resolver) -> D {
         lock.protect {
-            if cache.hasValue, let result = cache() as? D {
+            if cache.hasValue(in: home), let result = cache.value(in: home) as? D {
                 return result
             }
             let resolved = resolver()
-            cache.register(resolved)
+            cache.register(resolved, in: home)
             return resolved
         }
     }
 
-    override func resolve<D>(resolver: @escaping SyncThrowingFactory<D>.Resolver) throws -> D {
+    override func resolve<D>(in home: Container, resolver: @escaping SyncThrowingFactory<D>.Resolver) throws -> D {
         try lock.protect {
-            if let result = cache() as? D {
+            if let result = cache.value(in: home) as? D {
                 return result
             }
             let resolved = try resolver()
-            cache.register(resolved)
+            cache.register(resolved, in: home)
             return resolved
         }
     }
 
-    @DIActor override func resolve<D>(resolver: @escaping AsyncFactory<D>.Resolver) async -> D {
-        if cache.hasValue, let result = cache() as? D {
+    @DIActor override func resolve<D>(in home: Container, resolver: @escaping AsyncFactory<D>.Resolver) async -> D {
+        if cache.hasValue(in: home), let result = cache.value(in: home) as? D {
             return result
         }
-        let containerId = ObjectIdentifier(Container.current)
+        let containerId = ObjectIdentifier(home)
         if let task = lock.protect({ self.taskStorage[containerId] }) as? Task<D, Never> {
             return await task.value
         }
@@ -219,7 +221,7 @@ public final class SharedScope: Scope, ScopeWithCache, @unchecked Sendable {
             let resolved = await CycleDetection.adopting(waiting) { await resolver() }
             if let self {
                 self.lock.protect {
-                    self.cache.register(resolved)
+                    self.cache.register(resolved, in: home)
                 }
             }
             return resolved
@@ -228,11 +230,11 @@ public final class SharedScope: Scope, ScopeWithCache, @unchecked Sendable {
         return await task.value
     }
 
-    @DIActor override func resolve<D>(resolver: @escaping AsyncThrowingFactory<D>.Resolver) async throws -> D {
-        if cache.hasValue, let result = cache() as? D {
+    @DIActor override func resolve<D>(in home: Container, resolver: @escaping AsyncThrowingFactory<D>.Resolver) async throws -> D {
+        if cache.hasValue(in: home), let result = cache.value(in: home) as? D {
             return result
         }
-        let containerId = ObjectIdentifier(Container.current)
+        let containerId = ObjectIdentifier(home)
         if let task = lock.protect({ self.taskStorage[containerId] }) as? Task<D, any Error> {
             return try await task.value
         }
@@ -242,7 +244,7 @@ public final class SharedScope: Scope, ScopeWithCache, @unchecked Sendable {
             let resolved = try await CycleDetection.adopting(waiting) { try await resolver() }
             if let self {
                 self.lock.protect {
-                    self.cache.register(resolved)
+                    self.cache.register(resolved, in: home)
                 }
             }
             return resolved

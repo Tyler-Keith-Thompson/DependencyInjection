@@ -15,11 +15,13 @@ import Foundation
 // parameter under the factory's scope.
 //
 // Scopes: `.unique` calls the closure every time. `.cached` and `.shared` keep one scope (and so
-// one cache) per distinct parameter value, so a cached value is keyed by (container, parameter):
-// two parameters never share a value, and a test container still never reads a value cached
-// outside it. Async dedup is keyed the same way: concurrent callers in one container with equal
-// parameters share one resolver run, while different parameters run independently. Registering
-// a resolver clears the current container's cached value for every parameter. A cache holds one
+// one cache) per distinct parameter value, so a cached value is keyed by (cache home, parameter),
+// where the cache home is `Container.cacheHome(for:)` of the closure factory: two parameters never
+// share a value, every container in the app shares one value per parameter unless it overrides
+// the factory, and a test container still never reads a value cached outside it. Async dedup is
+// keyed the same way: concurrent callers reaching one cache home with equal parameters share one
+// resolver run, while different parameters run independently. Registering a resolver clears the
+// registering container's cached value for every parameter. A cache holds one
 // entry per parameter value it has seen, for the life of the factory, so use `.cached` and
 // `.shared` with parameters drawn from a small set (configurations, not request IDs).
 
@@ -67,7 +69,7 @@ final class ParameterScopes<Parameter>: @unchecked Sendable {
         let all = Array(scopes.values)
         lock.unlock()
         for scope in all {
-            (scope as? ScopeWithCache)?.cache.clear()
+            (scope as? ScopeWithCache)?.cache.clear(in: Container.current)
         }
     }
 }
@@ -117,7 +119,7 @@ public final class ParameterizedSyncFactory<Parameter: Sendable, Dependency>: @u
     public func callAsFunction(_ parameter: Parameter, file: String = #file, line: UInt = #line, function: String = #function) -> Dependency {
         CycleDetection.resolving(factory, file: file, line: line, function: function) {
             let resolver = Container.current.resolve(factory: factory, file: file, line: line, function: function)
-            return scopes.scope(for: parameter).resolve { resolver(parameter) }
+            return scopes.scope(for: parameter).resolve(in: Container.current.cacheHome(for: factory)) { resolver(parameter) }
         }
     }
 
@@ -181,7 +183,7 @@ public final class ParameterizedSyncThrowingFactory<Parameter: Sendable, Depende
     public func callAsFunction(_ parameter: Parameter, file: String = #file, line: UInt = #line, function: String = #function) throws -> Dependency {
         try CycleDetection.resolving(factory, file: file, line: line, function: function) {
             let resolver = try Container.current.resolve(factory: factory, file: file, line: line, function: function)
-            return try scopes.scope(for: parameter).resolve { try resolver(parameter) }
+            return try scopes.scope(for: parameter).resolve(in: Container.current.cacheHome(for: factory)) { try resolver(parameter) }
         }
     }
 
@@ -246,7 +248,7 @@ public final class ParameterizedAsyncFactory<Parameter: Sendable, Dependency: Se
     public func callAsFunction(_ parameter: Parameter, file: String = #file, line: UInt = #line, function: String = #function) async -> Dependency {
         await CycleDetection.resolving(factory, file: file, line: line, function: function) {
             let resolver = await Container.current.resolve(factory: factory, file: file, line: line, function: function)
-            return await scopes.scope(for: parameter).resolve { await resolver(parameter) }
+            return await scopes.scope(for: parameter).resolve(in: Container.current.cacheHome(for: factory)) { await resolver(parameter) }
         }
     }
 
@@ -310,7 +312,7 @@ public final class ParameterizedAsyncThrowingFactory<Parameter: Sendable, Depend
     public func callAsFunction(_ parameter: Parameter, file: String = #file, line: UInt = #line, function: String = #function) async throws -> Dependency {
         try await CycleDetection.resolving(factory, file: file, line: line, function: function) {
             let resolver = try await Container.current.resolve(factory: factory, file: file, line: line, function: function)
-            return try await scopes.scope(for: parameter).resolve { try await resolver(parameter) }
+            return try await scopes.scope(for: parameter).resolve(in: Container.current.cacheHome(for: factory)) { try await resolver(parameter) }
         }
     }
 

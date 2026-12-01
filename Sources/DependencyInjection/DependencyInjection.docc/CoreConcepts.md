@@ -55,6 +55,21 @@ static let session = Factory(scope: .shared) { Session() }
 | ``Scope/cached`` | Created once and held strongly | Singletons that live as long as the app |
 | ``Scope/shared`` | Created once and held weakly; created again once every outside reference is gone | Shared resources that should be freed when nothing uses them |
 
-Each container has its own cache. A test container caches its own instances, so a `.cached` singleton from one test never shows up in production code or in another test.
+### Where a cached instance lives
+
+A `.cached` or `.shared` instance lives on the container that registers the resolver that made it.
+
+An instance made by the factory's own resolver lives on the root container, so every nested container and `Container.default` get the same one, whichever resolves first. That makes `.cached` safe for a dependency the process may hold only one of, such as a background `URLSession` for an identifier.
+
+An instance made by an override lives in the nested container that registered the override, and in the containers inside it. The containers above never see it, and it goes away with the nested container.
+
+Each `withTestContainer` keeps its own instances, shared by the containers nested inside it. A test never sees production's instance or another test's, even when tests run in parallel.
+
+```swift
+static let session = Factory(scope: .cached) { BackgroundSession() }
+
+let nested = withNestedContainer { Container.session() }
+Container.session() === nested // true: one instance for the app
+```
 
 With `.cached` or `.shared`, concurrent resolutions of an async factory share one task: the resolver runs once and every caller awaits its result.

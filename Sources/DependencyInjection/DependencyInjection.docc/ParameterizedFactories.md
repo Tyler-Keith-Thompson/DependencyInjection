@@ -75,10 +75,10 @@ See <doc:Testing#Shared-test-doubles> for when a shared default fits.
 The factory's scope applies to each parameter value on its own:
 
 - `.unique` calls the resolver on every resolution.
-- `.cached` and `.shared` keep a separate cached value for each distinct parameter, compared with `==`. A cached value is keyed by the container and the parameter, so two parameters never share one. Test containers stay isolated as with plain factories: a test container never reads a value cached outside it, and parallel test containers never see each other's values.
-- For the async variants, concurrent resolutions in one container with equal parameters share a single run of the resolver. Different parameters run independently.
+- `.cached` and `.shared` keep a separate cached value for each distinct parameter, compared with `==`. Two parameters never share a value. Each value lives where a plain factory's would (see <doc:CoreConcepts#Where-a-cached-instance-lives>): with no overrides, every container in the app gets the same value for a given parameter. Test containers stay isolated as with plain factories: a test container never reads a value cached outside it, and parallel test containers never see each other's values.
+- For the async variants, concurrent resolutions of one cached value with equal parameters share a single run of the resolver. Different parameters run independently.
 
-Registering a resolver clears the current container's cached values for every parameter.
+Registering a resolver clears the registering container's cached values for every parameter.
 
 The factory keeps an entry for each parameter value it has cached, for as long as the factory exists. Use `.cached` and `.shared` with parameters from a small set, such as a handful of configurations, rather than values that change per request.
 

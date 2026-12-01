@@ -38,4 +38,4 @@ Container.logger.popRegistration()
 Container.logger() // the registration before it
 ```
 
-Registering on a `.cached` or `.shared` factory clears its cache, so the next resolution uses the new resolver.
+Registering on a `.cached` or `.shared` factory clears the cached value in the registering container, so the next resolution there uses the new resolver. That value stays in the container that registered it: containers above it keep their own (see <doc:CoreConcepts#Where-a-cached-instance-lives>).

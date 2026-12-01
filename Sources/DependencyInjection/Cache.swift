@@ -8,29 +8,35 @@ import Foundation
 
 /// A protocol representing a dependency cache that can be cleared.
 ///
-/// Caches are used by ``CachedScope`` and ``SharedScope`` to store resolved instances
-/// per container. Each container (including test containers) gets its own cache entry,
-/// ensuring test isolation.
+/// Caches are used by ``CachedScope`` and ``SharedScope`` to store resolved instances.
+/// A value lives on the container that registers the resolver it came from: the root container
+/// for the factory's own resolver, or the nested container that registered an override. A test
+/// container keeps its own values, so tests never see the app's values or each other's.
 ///
 /// Two built-in implementations are provided:
 /// - `StrongCache` -- retains the cached value indefinitely (used by ``CachedScope``)
 /// - `WeakCache` -- holds a weak reference that allows deallocation (used by ``SharedScope``)
 public protocol Cache: Sendable {
-    /// Removes the cached value for the current container.
+    /// Removes the cached values the current container can resolve: its own, and those of the
+    /// containers above it up to the nearest test container or the root.
     func clear()
 }
 
 extension Cache {
-    var hasValue: Bool {
-        (self as? _Cache)?.hasValue ?? false
+    func hasValue(in container: Container) -> Bool {
+        (self as? _Cache)?.hasValue(in: container) ?? false
     }
 
-    func callAsFunction() -> Any? {
-        (self as? _Cache)?.callAsFunction()
+    func value(in container: Container) -> Any? {
+        (self as? _Cache)?.value(in: container)
     }
 
-    func register(_ dependency: Any) {
-        (self as? _Cache)?.register(dependency)
+    func register(_ dependency: Any, in container: Container) {
+        (self as? _Cache)?.register(dependency, in: container)
+    }
+
+    func clear(in container: Container) {
+        (self as? _Cache)?.clear(in: container)
     }
 }
 
@@ -45,11 +51,28 @@ struct WeakContainerCache {
 }
 
 protocol _Cache {
-    var hasValue: Bool { get }
+    func hasValue(in container: Container) -> Bool
 
-    func callAsFunction() -> Any?
+    func value(in container: Container) -> Any?
 
-    func register(_ dependency: Any)
+    func register(_ dependency: Any, in container: Container)
+
+    func clear(in container: Container)
+}
+
+extension Container {
+    /// This container and the ones above it whose cached values it can resolve: up to the
+    /// nearest test container, or the root.
+    var cacheChain: [Container] {
+        var chain = [Container]()
+        var container: Container? = self
+        while let current = container {
+            chain.append(current)
+            if current is TestContainer { break }
+            container = current.parent
+        }
+        return chain
+    }
 }
 
 @available(iOS 13.0, macOS 10.15, tvOS 14.0, watchOS 7.0, *)
@@ -87,50 +110,40 @@ final class StrongCache: Cache, _Cache, ContainerScopedCache, @unchecked Sendabl
         _ = removed
     }
 
-    private func currentContainer() -> Container { Container.current }
-
-    private func searchEntryForRead() -> Entry? {
-        var container: Container? = currentContainer()
-        while let c = container {
-            let id = ObjectIdentifier(c)
-            if let e = storage[id], e.hasValue { return e }
-            // A test container is the top of what a test may read: nested containers
-            // inside a test see its values, never ones cached above it.
-            if c is TestContainer {
-                break
-            }
-            container = c.parent
-        }
-        return nil
-    }
-
-    var hasValue: Bool {
+    func hasValue(in container: Container) -> Bool {
         defer { lock.unlock() }
         lock.lock()
-        return searchEntryForRead() != nil
+        return storage[ObjectIdentifier(container)]?.hasValue ?? false
     }
 
-    func callAsFunction() -> Any? {
+    func value(in container: Container) -> Any? {
         defer { lock.unlock() }
         lock.lock()
-        let e = searchEntryForRead() ?? entry(for: currentContainer())
-        return e.registeredValue
+        return storage[ObjectIdentifier(container)]?.registeredValue
     }
 
-    func register(_ dependency: Any) {
+    func register(_ dependency: Any, in container: Container) {
         defer { lock.unlock() }
         lock.lock()
-        let e = entry(for: currentContainer())
+        let e = entry(for: container)
         e.registeredValue = dependency
         e.hasValue = true
     }
 
-    public func clear() {
-        defer { lock.unlock() }
+    func clear(in container: Container) {
         lock.lock()
-        let e = entry(for: currentContainer())
-        e.registeredValue = nil
-        e.hasValue = false
+        let e = storage[ObjectIdentifier(container)]
+        let released = e?.registeredValue
+        e?.registeredValue = nil
+        e?.hasValue = false
+        lock.unlock()
+        _ = released
+    }
+
+    public func clear() {
+        for container in Container.current.cacheChain {
+            clear(in: container)
+        }
     }
 }
 
@@ -168,47 +181,33 @@ final class WeakCache: Cache, _Cache, ContainerScopedCache, @unchecked Sendable 
         _ = removed
     }
 
-    private func currentContainer() -> Container { Container.current }
-
-    private func searchEntryForRead() -> Entry? {
-        var container: Container? = currentContainer()
-        while let c = container {
-            let id = ObjectIdentifier(c)
-            if let e = storage[id], e.value != nil { return e }
-            // A test container is the top of what a test may read: nested containers
-            // inside a test see its values, never ones cached above it.
-            if c is TestContainer {
-                break
-            }
-            container = c.parent
-        }
-        return nil
-    }
-
-    var hasValue: Bool {
+    func hasValue(in container: Container) -> Bool {
         defer { lock.unlock() }
         lock.lock()
-        return searchEntryForRead()?.value != nil
+        return storage[ObjectIdentifier(container)]?.value != nil
     }
 
-    func callAsFunction() -> Any? {
+    func value(in container: Container) -> Any? {
         defer { lock.unlock() }
         lock.lock()
-        let e = searchEntryForRead() ?? entry(for: currentContainer())
-        return e.value
+        return storage[ObjectIdentifier(container)]?.value
     }
 
-    func register(_ dependency: Any) {
+    func register(_ dependency: Any, in container: Container) {
         defer { lock.unlock() }
         lock.lock()
-        let e = entry(for: currentContainer())
-        e.value = dependency as AnyObject
+        entry(for: container).value = dependency as AnyObject
+    }
+
+    func clear(in container: Container) {
+        defer { lock.unlock() }
+        lock.lock()
+        storage[ObjectIdentifier(container)]?.value = nil
     }
 
     public func clear() {
-        defer { lock.unlock() }
-        lock.lock()
-        let e = entry(for: currentContainer())
-        e.value = nil
+        for container in Container.current.cacheChain {
+            clear(in: container)
+        }
     }
 }

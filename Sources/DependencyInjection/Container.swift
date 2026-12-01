@@ -73,6 +73,20 @@ public class Container: @unchecked Sendable {
         cachesWithEntries[ObjectIdentifier(cache)] = WeakContainerCache(cache: cache)
     }
 
+    /// The container a `.cached` or `.shared` value of `factory` lives on when resolved here: the
+    /// nearest container, from this one up, that registers a resolver for it, stopping at a test
+    /// container and at the root. With no registrations that is the root, so every container
+    /// shares one value; an override's value stays in the container that registered it.
+    func cacheHome<F: _Factory>(for factory: F) -> Container {
+        var container = self
+        while !(container is TestContainer),
+              container.storage(for: factory)?.hasRegistrations != true,
+              let parent = container.parent {
+            container = parent
+        }
+        return container
+    }
+
     func storage<F: _Factory>(for factory: F) -> Storage<F>? {
         lock.protect { (self.storage[factory] as? Storage<F>) }
     }
@@ -82,14 +96,14 @@ public class Container: @unchecked Sendable {
             fatalError(resolvedOutsideContainerMessage(dependency: D.self, file: file, line: line, function: function))
         }
         if let currentResolver = storage(for: factory)?.syncRegistrations.currentResolver() {
-            return factory.scope.resolve(resolver: currentResolver)
+            return factory.scope.resolve(in: Container.current.cacheHome(for: factory), resolver: currentResolver)
         }
         // If no resolver found and parent is a TestContainer, delegate to parent's resolve method
         if let parent = parent {
             return parent.resolve(factory: factory, hasTaskLocalContext: true, file: file, line: line, function: function)
         }
         // Otherwise use the factory's default resolver
-        return factory.scope.resolve(resolver: factory.resolver)
+        return factory.scope.resolve(in: Container.current.cacheHome(for: factory), resolver: factory.resolver)
     }
 
     func resolve<D>(factory: SyncThrowingFactory<D>, hasTaskLocalContext: Bool = false, file: String = #file, line: UInt = #line, function: String = #function) throws -> D {
@@ -97,14 +111,14 @@ public class Container: @unchecked Sendable {
             fatalError(resolvedOutsideContainerMessage(dependency: D.self, file: file, line: line, function: function))
         }
         if let currentResolver = storage(for: factory)?.syncThrowingRegistrations.currentResolver() {
-            return try factory.scope.resolve(resolver: currentResolver)
+            return try factory.scope.resolve(in: Container.current.cacheHome(for: factory), resolver: currentResolver)
         }
         // If no resolver found and parent is a TestContainer, delegate to parent's resolve method
         if let parent = parent {
             return try parent.resolve(factory: factory, hasTaskLocalContext: true, file: file, line: line, function: function)
         }
         // Otherwise use the factory's default resolver
-        return try factory.scope.resolve(resolver: factory.resolver)
+        return try factory.scope.resolve(in: Container.current.cacheHome(for: factory), resolver: factory.resolver)
     }
 
     func resolve<D>(factory: AsyncFactory<D>, hasTaskLocalContext: Bool = false, file: String = #file, line: UInt = #line, function: String = #function) async -> D {
@@ -112,14 +126,14 @@ public class Container: @unchecked Sendable {
             fatalError(resolvedOutsideContainerMessage(dependency: D.self, file: file, line: line, function: function))
         }
         if let currentResolver = storage(for: factory)?.asyncRegistrations.currentResolver() {
-            return await factory.scope.resolve(resolver: currentResolver)
+            return await factory.scope.resolve(in: Container.current.cacheHome(for: factory), resolver: currentResolver)
         }
         // If no resolver found and we have a parent, delegate to parent's resolve method
         if let parent = parent {
             return await parent.resolve(factory: factory, hasTaskLocalContext: true, file: file, line: line, function: function)
         }
         // Otherwise use the factory's default resolver
-        return await factory.scope.resolve(resolver: factory.resolver)
+        return await factory.scope.resolve(in: Container.current.cacheHome(for: factory), resolver: factory.resolver)
     }
 
     func resolve<D>(factory: AsyncThrowingFactory<D>, hasTaskLocalContext: Bool = false, file: String = #file, line: UInt = #line, function: String = #function) async throws -> D {
@@ -127,14 +141,14 @@ public class Container: @unchecked Sendable {
             fatalError(resolvedOutsideContainerMessage(dependency: D.self, file: file, line: line, function: function))
         }
         if let currentResolver = storage(for: factory)?.asyncThrowingRegistrations.currentResolver() {
-            return try await factory.scope.resolve(resolver: currentResolver)
+            return try await factory.scope.resolve(in: Container.current.cacheHome(for: factory), resolver: currentResolver)
         }
         // If no resolver found and we have a parent, delegate to parent's resolve method
         if let parent = parent {
             return try await parent.resolve(factory: factory, hasTaskLocalContext: true, file: file, line: line, function: function)
         }
         // Otherwise use the factory's default resolver
-        return try await factory.scope.resolve(resolver: factory.resolver)
+        return try await factory.scope.resolve(in: Container.current.cacheHome(for: factory), resolver: factory.resolver)
     }
 
     func addResolver<D>(for factory: SyncFactory<D>, resolver: @escaping SyncFactory<D>.Resolver) {
@@ -220,6 +234,14 @@ extension Container {
         let syncThrowingRegistrations = SyncThrowingRegistrations<Factory.Dependency>()
         let asyncRegistrations = AsyncRegistrations<Factory.Dependency>()
         let asyncThrowingRegistrations = AsyncThrowingRegistrations<Factory.Dependency>()
+
+        /// Whether this container registers a resolver for the factory.
+        var hasRegistrations: Bool {
+            syncRegistrations.currentResolver() != nil
+                || syncThrowingRegistrations.currentResolver() != nil
+                || asyncRegistrations.currentResolver() != nil
+                || asyncThrowingRegistrations.currentResolver() != nil
+        }
 
         init(factory: Factory) { }
     }
