@@ -8,7 +8,7 @@ in `Sources/DependencyInjection/DependencyInjection.docc` and the doc comments.
 | Command | What it does |
 |---|---|
 | `swift build` | Build the package |
-| `swift test` | Run the tests (CI runs them on Linux, `swift:6.1.2`) |
+| `swift test` | Run the tests (CI runs them on Linux, `swift:6.4`) |
 | `swift package generate-documentation --target DependencyInjection --warnings-as-errors` | Build the DocC docs; a link that doesn't resolve fails it |
 
 If the `swift` on your `PATH` is a development snapshot that crashes on the manifest, use Xcode's
