@@ -52,6 +52,24 @@ withTestContainer {
 }
 ```
 
+A library whose own code resolves a parameterized factory, for example in an initializer's default argument, can ship a test double for it so consumers' tests don't each register one. The double's resolver takes the parameter like any other registration:
+
+```swift
+// In the library
+extension TestDefaults {
+    public static let restClient = TestDefaults {
+        TestDefault { Container.client.testValue { session in MockClient(session: session) } }
+    }
+}
+
+// In a consumer's test
+withTestContainer(defaults: .restClient) {
+    let client = Container.client(.shared) // MockClient
+}
+```
+
+See <doc:Testing#Shared-test-doubles> for when a shared default fits.
+
 ## Scopes and caching
 
 The factory's scope applies to each parameter value on its own:

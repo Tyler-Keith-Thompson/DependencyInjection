@@ -40,7 +40,7 @@ While any test container is open, every test in the binary that resolves depende
 
 ## Missing test doubles
 
-Resolving a factory that has no registration in the test container, and no test value of its own, calls `fatalError` by default (see ``UnregisteredBehavior``). The message gives the file, line and function of both the resolution and the test container, so a missing test double shows up at once:
+Resolving a factory that has no registration in the test container calls `fatalError` by default (see ``UnregisteredBehavior``). The message gives the file, line and function of both the resolution and the test container, so a missing test double shows up at once:
 
 ```swift
 // Crashes with:
@@ -69,26 +69,8 @@ withTestContainer {
 
 In a library, that includes your consumers' tests whenever they build the type with its defaults. Either:
 
-- Register the factory in the test. For a plain factory, you can instead give it a test value (see <doc:Testing#A-test-value-on-the-factory>), so every test container resolves it with no setup.
+- Register the factory in the test. A library can ship the registration as ``TestDefaults`` that its consumers pass to `withTestContainer(defaults:)` (see <doc:Testing#Shared-test-doubles>).
 - Have the default build its value directly instead of resolving a factory, and take the dependency as an argument where tests need to replace it.
-
-## A test value on the factory
-
-A factory can declare the value tests get, so every test container resolves it with no setup. This suits a library whose factory needs a fresh instance in each test:
-
-```swift
-extension Container {
-    static let store = Factory(scope: .cached, testValue: { Store() }) { Store.live }
-}
-
-@Test func addsItem() {
-    withTestContainer {
-        Container.store().add("milk") // a new Store, cached in this test container only
-    }
-}
-```
-
-The test container uses the test value only when nothing else applies. A `register` in the test container, an entry in `withTestContainer(defaults:)`, `useProduction()` and `useParentContainer()` all take precedence. The scope applies as usual: a `.cached` test value is created once per test container, so tests running in parallel each get their own. Outside a test container the factory always resolves with its production resolver.
 
 ## Using real resolvers in a test
 
@@ -176,3 +158,7 @@ withTestContainer(defaults: [.networkingDefaults, .analyticsDefaults]) {
 ```
 
 A library can ship its test doubles next to its registrations this way, and feature teams can combine them.
+
+A registration made in the test replaces a default for that factory. Parameterized factories take defaults too, and the double's resolver receives the parameter (see <doc:ParameterizedFactories#Registering-and-testing>).
+
+A default fits a dependency the test doesn't care about: one the code under test resolves along the way, such as a library's transport, where any working double will do. When the test checks how the code uses the dependency, register the double in the test, where a reader can see it. A default answers every resolve of its factory, so it can also hide a registration the test meant to make but left out: that test runs against the default and doesn't stop with "not registered". Keep shared sets small, and leave out factories whose doubles tests need to control.
