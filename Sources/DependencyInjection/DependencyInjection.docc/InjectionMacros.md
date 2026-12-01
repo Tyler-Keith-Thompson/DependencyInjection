@@ -103,3 +103,22 @@ static let a: SyncFactory<A> = Factory { A() }
 ```
 
 Without them, the compiler reports "circular reference expanding peer macros". If the two really do resolve each other at run time, see <doc:DependencyCycles>.
+
+## In an @Observable class
+
+Put the injection macro first and `@ObservationIgnored` after it:
+
+```swift
+@Observable
+final class FeatureModel {
+    @ConstructorInjected(Container.service) @ObservationIgnored private var service: Service
+    var items: [Item] = []
+}
+```
+
+This works for `@Injected`, `@LazyInjected` and `@ConstructorInjected`. The other two orders don't compile:
+
+- Without `@ObservationIgnored`, `@Observable` tracks the property, and the storage and accessors it adds clash with the macro's ("invalid redeclaration", "produced an unexpected 'init' accessor").
+- With `@ObservationIgnored` first, the compiler reports "expansion of macro 'ObservationIgnored()' produced an unexpected getter".
+
+Observation doesn't track the injected property. Changes to the rest of the class are tracked as usual.
