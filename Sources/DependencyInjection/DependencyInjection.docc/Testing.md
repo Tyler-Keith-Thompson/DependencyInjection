@@ -53,6 +53,25 @@ withTestContainer {
 }
 ```
 
+### Default arguments that resolve a factory
+
+A default argument is evaluated where the call is made, so one that resolves a factory resolves it in whatever container the caller is in. Inside a test container that factory needs a registration like any other, or the call stops with the same "not registered" error:
+
+```swift
+public struct APIClient {
+    public init(transport: any Transport = Container.transport()) { ... }
+}
+
+withTestContainer {
+    let client = APIClient() // stops: Container.transport has no registration
+}
+```
+
+In a library, that includes your consumers' tests whenever they build the type with its defaults. Either:
+
+- Register the factory in the test. For a plain factory, you can instead give it a test value (see <doc:Testing#A-test-value-on-the-factory>), so every test container resolves it with no setup.
+- Have the default build its value directly instead of resolving a factory, and take the dependency as an argument where tests need to replace it.
+
 ## A test value on the factory
 
 A factory can declare the value tests get, so every test container resolves it with no setup. This suits a library whose factory needs a fresh instance in each test:

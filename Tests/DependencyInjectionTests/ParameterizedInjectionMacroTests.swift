@@ -20,8 +20,14 @@ extension Container {
     }
 }
 
+extension Container {
+    fileprivate static let unhashable = Factory { (config: UnhashableConfig) in Configured("production", config.name) }
+    fileprivate static let unhashableAsync = Factory { (config: UnhashableConfig) async in Configured("production", config.name) }
+}
+
 private enum Configs {
     static let weather = "weather"
+    static let unhashable = UnhashableConfig("unhashable")
 }
 
 struct ParameterizedInjectionMacroTests {
@@ -159,6 +165,26 @@ struct ParameterizedInjectionMacroTests {
                     }
                 }
             }
+        }
+    }
+
+    // MARK: Parameters that aren't Hashable
+
+    @Test func everyInjectionMacroTakesANonHashableParameter() async {
+        final class Example {
+            @Injected(Container.unhashable, Configs.unhashable) var injected: Configured
+            @ConstructorInjected(Container.unhashableAsync, Configs.unhashable) var constructor: Task<Configured, Never>
+            @LazyInjected(Container.unhashable, Configs.unhashable) var lazy: Configured
+        }
+        await withTestContainer {
+            Container.unhashable.register { Configured("mock", $0.name) }
+            Container.unhashableAsync.register { Configured("mock async", $0.name) }
+            let example = Example()
+            #expect(example.injected.name == "mock")
+            #expect(example.injected.config == "unhashable")
+            #expect(await example.constructor.value.name == "mock async")
+            #expect(example.lazy.config == "unhashable")
+            #expect(example.$injected === Container.unhashable)
         }
     }
 }

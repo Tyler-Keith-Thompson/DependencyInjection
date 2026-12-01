@@ -29,6 +29,11 @@ private func registerAsyncThrowing() async throws -> any MyProtocol {
     return MyThing("ModuleB async throwing")
 }
 
+@AutoRegister(Container.myWrappedThing)
+func registerWrapped(_ wrapper: Wrapper) -> any MyProtocol {
+    MyThing("ModuleB wrapped \(wrapper.inner.name)")
+}
+
 @AutoRegister(Container.myNamedThing)
 func registerNamed(name: String) -> any MyProtocol {
     MyThing("ModuleB sync \(name)")

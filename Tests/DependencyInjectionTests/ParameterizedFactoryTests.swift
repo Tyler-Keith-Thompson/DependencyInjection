@@ -219,6 +219,67 @@ struct ParameterizedFactoryTests {
             }
         }
     }
+
+    // MARK: Parameters that aren't Hashable
+
+    @Test func uniqueFactoriesOfEveryVariantTakeANonHashableParameter() async throws {
+        let sync = Factory { (config: UnhashableConfig) in Configured("production", config.name) }
+        let syncThrowing = Factory { (config: UnhashableConfig) throws -> Configured in
+            if config.name == "bad" { throw TestError() }
+            return Configured("production", config.name)
+        }
+        let async = Factory(scope: .unique) { (config: UnhashableConfig) async in Configured("production", config.name) }
+        let asyncThrowing = Factory { (config: UnhashableConfig) async throws -> Configured in
+            if config.name == "bad" { throw TestError() }
+            return Configured("production", config.name)
+        }
+        let config = UnhashableConfig("a")
+        try await withNestedContainer {
+            #expect(sync.scope is UniqueScope)
+            #expect(sync(config).config == "a")
+            #expect(sync(config) !== sync(config))
+            let thrown = try syncThrowing(config)
+            #expect(thrown.config == "a")
+            #expect(throws: TestError.self) { try syncThrowing(UnhashableConfig("bad")) }
+            #expect(await async(config).config == "a")
+            let asyncThrown = try await asyncThrowing(config)
+            #expect(asyncThrown.config == "a")
+            await #expect(throws: TestError.self) { try await asyncThrowing(UnhashableConfig("bad")) }
+        }
+    }
+
+    @Test func nonHashableParameterFactoriesRegisterAndTakeTestValues() {
+        let factory = Factory { (config: UnhashableConfig) in Configured("production", config.name) }
+        withTestContainer(unregisteredBehavior: failTestBehavior) {
+            factory.register { Configured("mock", $0.name) }
+            #expect(factory(UnhashableConfig("a")).name == "mock")
+        }
+        let defaults = TestDefaults { TestDefault { factory.testValue { Configured("default", $0.name) } } }
+        withTestContainer(defaults: defaults, unregisteredBehavior: failTestBehavior) {
+            #expect(factory(UnhashableConfig("a")).name == "default")
+        }
+    }
+
+    @Test func aHashableParameterStillCachesWhenTheScopeIsUnstated() {
+        // The Hashable overload wins, so `.cached` is available and `.unique` is the default.
+        let unique = Factory { (config: String) in Configured("production", config) }
+        let cached = Factory(scope: .cached) { (config: String) in Configured("production", config) }
+        withNestedContainer {
+            #expect(unique.scope is UniqueScope)
+            #expect(cached("a") === cached("a"))
+            #expect(cached("a") !== cached("b"))
+        }
+    }
+}
+
+/// A parameter that can't be Hashable: it holds an existential.
+struct UnhashableConfig: Sendable {
+    let name: String
+    let transport: any Sendable
+    init(_ name: String) {
+        self.name = name
+        transport = name
+    }
 }
 
 actor Counter {

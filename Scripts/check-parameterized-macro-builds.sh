@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Checks that the injection macros reject a parameterized factory given without its parameter, or
 # with a parameter of the wrong type, with an error that says so, and that the correct use builds.
+# Also checks that a .cached or .shared parameterized factory rejects a parameter that isn't
+# Hashable, while a .unique one accepts it.
 #
 # Usage: Scripts/check-parameterized-macro-builds.sh [extra swift build flags, such as -c release]
 set -uo pipefail
@@ -32,5 +34,7 @@ expect_error() {
 
 expect_error MissingParameter "'Injected' is unavailable: this factory takes a parameter" "$@"
 expect_error MistypedParameter "cannot convert value of type 'Int' to expected argument type 'String'" "$@"
+expect_error CachedUnhashableParameter "requires that 'Unhashable' conform to 'Hashable'" "$@"
+expect_error SharedUnhashableParameter "requires that 'Unhashable' conform to 'Hashable'" "$@"
 
 exit "$failures"

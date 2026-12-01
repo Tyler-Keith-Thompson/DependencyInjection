@@ -24,25 +24,37 @@ import Foundation
 // `.shared` with parameters drawn from a small set (configurations, not request IDs).
 
 /// Keeps one scope per parameter value, cloned from the scope the factory was declared with.
-final class ParameterScopes<Parameter: Hashable>: @unchecked Sendable {
+///
+/// Only a `Hashable` parameter can key a cache, so a factory whose parameter isn't `Hashable` is
+/// created `.unique` and never stores a scope per parameter.
+final class ParameterScopes<Parameter>: @unchecked Sendable {
     private let lock = NSLock()
     private let template: Scope
-    private var scopes = [Parameter: Scope]()
+    private let key: ((Parameter) -> AnyHashable)?
+    private var scopes = [AnyHashable: Scope]()
 
-    init(template: Scope) {
+    init(template: Scope) where Parameter: Hashable {
         self.template = template
+        key = { AnyHashable($0) }
+    }
+
+    init(unique: UniqueScope) {
+        template = unique
+        key = nil
     }
 
     var scope: Scope { template }
 
     func scope(for parameter: Parameter) -> Scope {
+        guard let key else { return template }
         switch template {
         case is CachedScope, is SharedScope:
+            let key = key(parameter)
             lock.lock()
             defer { lock.unlock() }
-            if let scope = scopes[parameter] { return scope }
+            if let scope = scopes[key] { return scope }
             let scope: Scope = template is CachedScope ? CachedScope() : SharedScope()
-            scopes[parameter] = scope
+            scopes[key] = scope
             return scope
         default:
             return template
@@ -79,8 +91,9 @@ final class ParameterScopes<Parameter: Hashable>: @unchecked Sendable {
 /// }
 /// ```
 ///
-/// With `.cached` or `.shared`, each distinct parameter value gets its own cached value.
-public final class ParameterizedSyncFactory<Parameter: Hashable & Sendable, Dependency>: @unchecked Sendable {
+/// With `.cached` or `.shared`, each distinct parameter value gets its own cached value, so those
+/// scopes need a `Hashable` parameter. A `.unique` factory takes any `Sendable` parameter.
+public final class ParameterizedSyncFactory<Parameter: Sendable, Dependency>: @unchecked Sendable {
     /// The closure signature used to create the dependency.
     public typealias Resolver = (Parameter) -> Dependency
 
@@ -90,8 +103,13 @@ public final class ParameterizedSyncFactory<Parameter: Hashable & Sendable, Depe
     /// The scope that controls instance lifetime, applied per parameter value.
     public var scope: Scope { scopes.scope }
 
-    init(scope: Scope, resolver: @escaping Resolver) {
+    init(scope: Scope, resolver: @escaping Resolver) where Parameter: Hashable {
         scopes = ParameterScopes(template: scope)
+        factory = SyncFactory(scope: .unique) { resolver }
+    }
+
+    init(scope: UniqueScope, resolver: @escaping Resolver) {
+        scopes = ParameterScopes(unique: scope)
         factory = SyncFactory(scope: .unique) { resolver }
     }
 
@@ -139,7 +157,7 @@ public final class ParameterizedSyncFactory<Parameter: Hashable & Sendable, Depe
 /// A factory whose synchronous, throwing resolver takes a parameter from the caller.
 ///
 /// Works like ``ParameterizedSyncFactory``, but its resolver can throw.
-public final class ParameterizedSyncThrowingFactory<Parameter: Hashable & Sendable, Dependency>: @unchecked Sendable {
+public final class ParameterizedSyncThrowingFactory<Parameter: Sendable, Dependency>: @unchecked Sendable {
     /// The closure signature used to create the dependency.
     public typealias Resolver = (Parameter) throws -> Dependency
 
@@ -149,8 +167,13 @@ public final class ParameterizedSyncThrowingFactory<Parameter: Hashable & Sendab
     /// The scope that controls instance lifetime, applied per parameter value.
     public var scope: Scope { scopes.scope }
 
-    init(scope: Scope, resolver: @escaping Resolver) {
+    init(scope: Scope, resolver: @escaping Resolver) where Parameter: Hashable {
         scopes = ParameterScopes(template: scope)
+        factory = SyncThrowingFactory(scope: .unique) { resolver }
+    }
+
+    init(scope: UniqueScope, resolver: @escaping Resolver) {
+        scopes = ParameterScopes(unique: scope)
         factory = SyncThrowingFactory(scope: .unique) { resolver }
     }
 
@@ -199,7 +222,7 @@ public final class ParameterizedSyncThrowingFactory<Parameter: Hashable & Sendab
 ///
 /// Works like ``ParameterizedSyncFactory``, but its resolver is `async`. With `.cached` or
 /// `.shared`, concurrent resolutions with equal parameters in one container share one run.
-public final class ParameterizedAsyncFactory<Parameter: Hashable & Sendable, Dependency: Sendable>: @unchecked Sendable {
+public final class ParameterizedAsyncFactory<Parameter: Sendable, Dependency: Sendable>: @unchecked Sendable {
     /// The closure signature used to create the dependency.
     public typealias Resolver = @Sendable (Parameter) async -> Dependency
 
@@ -209,8 +232,13 @@ public final class ParameterizedAsyncFactory<Parameter: Hashable & Sendable, Dep
     /// The scope that controls instance lifetime, applied per parameter value.
     public var scope: Scope { scopes.scope }
 
-    init(scope: Scope, resolver: @escaping Resolver) {
+    init(scope: Scope, resolver: @escaping Resolver) where Parameter: Hashable {
         scopes = ParameterScopes(template: scope)
+        factory = AsyncFactory(scope: .unique) { resolver }
+    }
+
+    init(scope: UniqueScope, resolver: @escaping Resolver) {
+        scopes = ParameterScopes(unique: scope)
         factory = AsyncFactory(scope: .unique) { resolver }
     }
 
@@ -258,7 +286,7 @@ public final class ParameterizedAsyncFactory<Parameter: Hashable & Sendable, Dep
 /// A factory whose asynchronous, throwing resolver takes a parameter from the caller.
 ///
 /// Works like ``ParameterizedAsyncFactory``, but its resolver can throw.
-public final class ParameterizedAsyncThrowingFactory<Parameter: Hashable & Sendable, Dependency: Sendable>: @unchecked Sendable {
+public final class ParameterizedAsyncThrowingFactory<Parameter: Sendable, Dependency: Sendable>: @unchecked Sendable {
     /// The closure signature used to create the dependency.
     public typealias Resolver = @Sendable (Parameter) async throws -> Dependency
 
@@ -268,8 +296,13 @@ public final class ParameterizedAsyncThrowingFactory<Parameter: Hashable & Senda
     /// The scope that controls instance lifetime, applied per parameter value.
     public var scope: Scope { scopes.scope }
 
-    init(scope: Scope, resolver: @escaping Resolver) {
+    init(scope: Scope, resolver: @escaping Resolver) where Parameter: Hashable {
         scopes = ParameterScopes(template: scope)
+        factory = AsyncThrowingFactory(scope: .unique) { resolver }
+    }
+
+    init(scope: UniqueScope, resolver: @escaping Resolver) {
+        scopes = ParameterScopes(unique: scope)
         factory = AsyncThrowingFactory(scope: .unique) { resolver }
     }
 
@@ -314,6 +347,11 @@ public final class ParameterizedAsyncThrowingFactory<Parameter: Hashable & Senda
     }
 }
 
+// Each effect kind has two `Factory` functions. The first takes any scope and needs a `Hashable`
+// parameter, because `.cached` and `.shared` key their cache by the parameter. The second takes
+// only `UniqueScope` and any `Sendable` parameter. Overload resolution picks the first for a
+// `Hashable` parameter, so a non-`Hashable` parameter with `.cached` or `.shared` doesn't compile.
+
 /// Creates a factory whose synchronous resolver takes a parameter from the caller.
 ///
 /// ```swift
@@ -325,8 +363,21 @@ public final class ParameterizedAsyncThrowingFactory<Parameter: Hashable & Senda
 ///
 /// - Parameters:
 ///   - scope: The lifetime strategy, applied per parameter value. Defaults to ``Scope/unique``.
+///     `.cached` and `.shared` keep one value per parameter, keyed by the parameter's hash.
 ///   - resolver: A closure that creates the dependency from the parameter.
 public func Factory<Parameter: Hashable & Sendable, Dependency>(scope: Scope = .unique, resolver: @escaping (Parameter) -> Dependency) -> ParameterizedSyncFactory<Parameter, Dependency> {
+    .init(scope: scope, resolver: resolver)
+}
+
+/// Creates a `.unique` factory whose synchronous resolver takes a parameter that isn't `Hashable`.
+///
+/// The resolver runs on every resolution, so nothing is keyed by the parameter. `.cached` and
+/// `.shared` need a `Hashable` parameter.
+///
+/// - Parameters:
+///   - scope: ``Scope/unique``, the only scope available without a `Hashable` parameter.
+///   - resolver: A closure that creates the dependency from the parameter.
+public func Factory<Parameter: Sendable, Dependency>(scope: UniqueScope = .unique, resolver: @escaping (Parameter) -> Dependency) -> ParameterizedSyncFactory<Parameter, Dependency> {
     .init(scope: scope, resolver: resolver)
 }
 
@@ -335,12 +386,27 @@ public func Factory<Parameter: Hashable & Sendable, Dependency>(scope: Scope = .
     .init(scope: scope, resolver: resolver)
 }
 
+/// Creates a `.unique` factory whose synchronous, throwing resolver takes a parameter that isn't `Hashable`.
+public func Factory<Parameter: Sendable, Dependency>(scope: UniqueScope = .unique, resolver: @escaping (Parameter) throws -> Dependency) -> ParameterizedSyncThrowingFactory<Parameter, Dependency> {
+    .init(scope: scope, resolver: resolver)
+}
+
 /// Creates a factory whose asynchronous resolver takes a parameter from the caller.
 public func Factory<Parameter: Hashable & Sendable, Dependency: Sendable>(scope: Scope = .unique, resolver: @Sendable @escaping (Parameter) async -> Dependency) -> ParameterizedAsyncFactory<Parameter, Dependency> {
     .init(scope: scope, resolver: resolver)
 }
 
+/// Creates a `.unique` factory whose asynchronous resolver takes a parameter that isn't `Hashable`.
+public func Factory<Parameter: Sendable, Dependency: Sendable>(scope: UniqueScope = .unique, resolver: @Sendable @escaping (Parameter) async -> Dependency) -> ParameterizedAsyncFactory<Parameter, Dependency> {
+    .init(scope: scope, resolver: resolver)
+}
+
 /// Creates a factory whose asynchronous, throwing resolver takes a parameter from the caller.
 public func Factory<Parameter: Hashable & Sendable, Dependency: Sendable>(scope: Scope = .unique, resolver: @Sendable @escaping (Parameter) async throws -> Dependency) -> ParameterizedAsyncThrowingFactory<Parameter, Dependency> {
+    .init(scope: scope, resolver: resolver)
+}
+
+/// Creates a `.unique` factory whose asynchronous, throwing resolver takes a parameter that isn't `Hashable`.
+public func Factory<Parameter: Sendable, Dependency: Sendable>(scope: UniqueScope = .unique, resolver: @Sendable @escaping (Parameter) async throws -> Dependency) -> ParameterizedAsyncThrowingFactory<Parameter, Dependency> {
     .init(scope: scope, resolver: resolver)
 }

@@ -14,7 +14,7 @@ extension Container {
 let client = Container.client(.shared)
 ```
 
-All four effect kinds are available: the closure can be plain, `throws`, `async` or `async throws`, and you get a ``ParameterizedSyncFactory``, ``ParameterizedSyncThrowingFactory``, ``ParameterizedAsyncFactory`` or ``ParameterizedAsyncThrowingFactory``. The parameter must be `Hashable` and `Sendable`. To take several values, use a struct.
+All four effect kinds are available: the closure can be plain, `throws`, `async` or `async throws`, and you get a ``ParameterizedSyncFactory``, ``ParameterizedSyncThrowingFactory``, ``ParameterizedAsyncFactory`` or ``ParameterizedAsyncThrowingFactory``. The parameter must be `Sendable`, and `Hashable` too if the factory is `.cached` or `.shared` (see <doc:ParameterizedFactories#Scopes-and-caching>). To take several values, use a struct.
 
 ## Injecting with the macros
 
@@ -63,3 +63,19 @@ The factory's scope applies to each parameter value on its own:
 Registering a resolver clears the current container's cached values for every parameter.
 
 The factory keeps an entry for each parameter value it has cached, for as long as the factory exists. Use `.cached` and `.shared` with parameters from a small set, such as a handful of configurations, rather than values that change per request.
+
+### Parameters that aren't Hashable
+
+`.cached` and `.shared` look up the cached value by the parameter, so they need a `Hashable` parameter. A `.unique` factory never looks anything up by the parameter, so any `Sendable` parameter will do, including a struct that holds an existential such as `any Transport`:
+
+```swift
+struct ClientConfiguration: Sendable {
+    let transport: any Transport
+}
+
+extension Container {
+    static let client = Factory { (configuration: ClientConfiguration) in RESTClient(configuration) }
+}
+```
+
+Giving such a parameter to a `.cached` or `.shared` factory is a compile error: "requires that 'ClientConfiguration' conform to 'Hashable'". The same rule applies to `@LazyRegister(scope:)`. Everything else works with a non-`Hashable` parameter: registration, test containers, `@Injected`, `@ConstructorInjected`, `@LazyInjected`, `@LazyRegister` and `@AutoRegister`.

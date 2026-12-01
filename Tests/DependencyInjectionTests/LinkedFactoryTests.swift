@@ -41,6 +41,13 @@ struct LinkedFactoryTests {
         }
     }
 
+    @Test func aLinkedFactoryTakesANonHashableParameter() {
+        withNestedContainer {
+            #expect(Container.myWrappedThing.scope is UniqueScope)
+            #expect(Container.myWrappedThing(Wrapper(LinkedMock("a"))).name == "ModuleB wrapped a")
+        }
+    }
+
     @Test func parameterizedLinkedFactoriesKeepTheirScopePerParameter() throws {
         try withNestedContainer {
             // myNamedThrowingThing is .cached: one value per parameter.

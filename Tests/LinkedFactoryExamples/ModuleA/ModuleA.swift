@@ -16,4 +16,13 @@ extension Container {
     @LazyRegister(scope: .cached) public static var myNamedThrowingThing: ParameterizedSyncThrowingFactory<String, any MyProtocol>
     @LazyRegister public static var myNamedAsyncThing: ParameterizedAsyncFactory<String, any MyProtocol>
     @LazyRegister public static var myNamedAsyncThrowingThing: ParameterizedAsyncThrowingFactory<String, any MyProtocol>
+
+    // A parameter that isn't Hashable: the factory is .unique.
+    @LazyRegister public static var myWrappedThing: ParameterizedSyncFactory<Wrapper, any MyProtocol>
+}
+
+/// Holds an existential, so it can't be Hashable.
+public struct Wrapper: Sendable {
+    public let inner: any MyProtocol
+    public init(_ inner: any MyProtocol) { self.inner = inner }
 }
