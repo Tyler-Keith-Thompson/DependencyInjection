@@ -69,12 +69,19 @@ let package = Package(
                 "LinkedFactoryExampleB",
             ]
         ),
-        .testTarget(name: "DependencyInjectionMacrosTests",
-                   dependencies: [
-                    "DependencyInjectionMacros",
-                    .product(name: "MacroTesting", package: "swift-macro-testing"),
-                   ]
-        ),
     ],
     swiftLanguageModes: [.version("6")]
 )
+
+// The macro expansion tests use swift-macro-testing, which doesn't compile on Windows ("ambiguous
+// use of 'init(_:)'" in MacroTesting). The macros still build there and the runtime tests use them.
+#if !os(Windows)
+package.targets.append(
+    .testTarget(name: "DependencyInjectionMacrosTests",
+               dependencies: [
+                "DependencyInjectionMacros",
+                .product(name: "MacroTesting", package: "swift-macro-testing"),
+               ]
+    )
+)
+#endif
