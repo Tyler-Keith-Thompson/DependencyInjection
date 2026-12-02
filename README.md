@@ -20,7 +20,7 @@ Dependency injection for Swift 6. Factories can be sync or async, throwing or no
 ## Requirements
 
 - Swift 6.4+
-- iOS 17+ / macOS 13+ / watchOS 10+ / tvOS 17+, Linux, and WebAssembly (`wasm32-unknown-wasi`). See [Platforms](https://tyler-keith-thompson.github.io/DependencyInjection/DependencyInjection/documentation/dependencyinjection/platforms).
+- iOS 17+ / macOS 13+ / watchOS 10+ / tvOS 17+, Linux, Windows, and WebAssembly (`wasm32-unknown-wasi`). See [Platforms](https://tyler-keith-thompson.github.io/DependencyInjection/DependencyInjection/documentation/dependencyinjection/platforms).
 
 ## Installation
 
