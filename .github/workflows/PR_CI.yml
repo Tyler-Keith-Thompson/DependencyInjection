@@ -20,3 +20,16 @@ jobs:
         run: Scripts/check-linked-factory-builds.sh
       - name: Check parameterized macro builds
         run: Scripts/check-parameterized-macro-builds.sh
+
+  # Builds and tests on Windows with the swift.org 6.4.3 toolchain. The linked factory and
+  # parameterized macro scripts run on Linux only.
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: compnerd/gha-setup-swift@main
+        with:
+          branch: swift-6.4.3-release
+          tag: 6.4.3-RELEASE
+      - name: Run TESTS
+        run: swift test

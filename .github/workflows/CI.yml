@@ -27,6 +27,19 @@ jobs:
       - name: Check parameterized macro builds
         run: Scripts/check-parameterized-macro-builds.sh
 
+  # Builds and tests on Windows with the swift.org 6.4.3 toolchain. The linked factory and
+  # parameterized macro scripts run on Linux only.
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: compnerd/gha-setup-swift@main
+        with:
+          branch: swift-6.4.3-release
+          tag: 6.4.3-RELEASE
+      - name: Run TESTS
+        run: swift test
+
   # Builds the library for wasm32-wasi, debug and release. The Swift SDK for WebAssembly must
   # match the compiler exactly, so the container pins the patch release and the SDK is that
   # release's (swift.org).

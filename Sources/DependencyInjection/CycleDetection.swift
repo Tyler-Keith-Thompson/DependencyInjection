@@ -5,6 +5,9 @@
 
 import Foundation
 import Atomics
+#if os(Windows)
+import WinSDK
+#endif
 
 /// Detects dependency cycles in debug builds.
 ///
@@ -124,6 +127,8 @@ enum CycleDetection {
         #if os(WASI) && !_runtime(_multithreaded)
         // Single-threaded wasm32-wasi has no pthread_self, and code outside a task all runs on the one thread.
         return 0
+        #elseif os(Windows)
+        return Int(GetCurrentThreadId())
         #else
         return pthread_self().hashValue
         #endif
