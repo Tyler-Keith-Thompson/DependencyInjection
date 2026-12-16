@@ -44,6 +44,23 @@ class PaymentProcessor {
 
 The dependency resolves when the owning object is created, and the object keeps that value for its whole life. For async factories the task starts at init and is cancelled in `deinit`.
 
+### Read the value in init
+
+The macro turns `gateway` into a computed property backed by a private stored resolver named `_gateway`. Reading `gateway` goes through `self`, so `init` can't read it until every stored property is set. To seed another stored property from the dependency, read `_gateway.wrappedValue` instead. `_gateway` has an initial value, so it has already resolved when the body of `init` runs:
+
+```swift
+struct SettingsView: View {
+    @ConstructorInjected(Container.unitPreference) var unitPreference: UnitPreference
+    @State private var unit: TemperatureUnit
+
+    init() {
+        _unit = State(initialValue: _unitPreference.wrappedValue.unit)
+    }
+}
+```
+
+`_name.wrappedValue` has the declared type: the value for a sync factory, a `Result` for a sync-throwing one, and a `Task` for an async one. It is the same value the property returns, so an override registered in a test container is what `init` sees. The same form works with a parameterized factory, `@ConstructorInjected(Container.forecast, city)`. `_name` is `private`, so only code inside the type can read it.
+
 ## Resolve on first read: @LazyInjected
 
 ```swift
